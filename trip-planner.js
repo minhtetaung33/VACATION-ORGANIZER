@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {
   normalizeTripSchedules,
   computeTripTravelLegs
@@ -1002,7 +1002,15 @@ export function switchToTrip(tripId, silent = false) {
 }
 
 /**
- * Firebase Cloud Persistence (Real-Time Sync Across Google Sites & All Devices)
+ * ============================================================================
+ * PROTECTED FIREBASE CLOUD SYNC + AUTOMATIC CLOUD & LOCAL BACKUP ENGINE
+ * ============================================================================
+ * Safeguards:
+ *  1. Strict server-first hydration lock (never saves before initial getDoc).
+ *  2. Never auto-overwrites Firestore when a snapshot is missing or empty.
+ *  3. Pauses cloud saves on parse/network errors to prevent default overwrites.
+ *  4. Automatically backs up previous cloud payload to "-backup" doc before saves.
+ *  5. Mirrors valid snapshots & rolling history in localStorage for instant recovery.
  */
 const MY_FIREBASE_CONFIG = {
   apiKey: "AIzaSyD64AftmnfEjMWT2DgnzXGHZub_LIndU5I",
@@ -1014,11 +1022,98 @@ const MY_FIREBASE_CONFIG = {
   measurementId: "G-HC5QPCQB63"
 };
 const MY_TRIP_SYNC_ID = "my-trip-planner";
+const LOCAL_BACKUP_KEY = "tripos_local_backup_v1";
+const LOCAL_HISTORY_KEY = "tripos_local_history_v1";
 
 let db = null;
 let cloudDocRef = null;
+let cloudBackupDocRef = null;
 let saveDebounceTimer = null;
 let isApplyingRemote = false;
+
+// Hydration & anti-overwrite state
+let cloudSyncState = 'idle'; // 'idle' | 'loading' | 'ready' | 'error'
+let isBootDefaultState = true;
+let lastSyncedCloudPayload = '';
+let lastRemoteUpdatedAt = 0;
+
+function isPristineDefaultPayload(payloadStr) {
+  try {
+    const parsed = typeof payloadStr === 'string' ? JSON.parse(payloadStr) : payloadStr;
+    if (!parsed || !Array.isArray(parsed.trips) || parsed.trips.length !== 1) return false;
+    const t = parsed.trips[0];
+    if (t?.id !== 'trip-thanksgiving-default') return false;
+    if (t?.meta?.title !== 'Welcome to your Thanksgiving Getaway') return false;
+    if ((t?.customCategories || []).length > 0) return false;
+    if (String(t?.notes || '').trim() || String(t?.notesHtml || '').trim()) return false;
+    const anyDone = (t?.checklists || []).some((g) => (g?.items || []).some((i) => i.done));
+    if (anyDone) return false;
+    const anyFinalBudget = (t?.budget?.items || []).some(
+      (i) => (i?.final !== null && i?.final !== undefined && i?.final !== '') || (Array.isArray(i?.finalEntries) && i.finalEntries.length > 0)
+    );
+    if (anyFinalBudget) return false;
+    const anyConfirmedOrCode = (t?.reservations || []).some(
+      (r) => r?.status !== 'pending' || String(r?.confirmationNumber || '').trim() !== ''
+    );
+    if (anyConfirmedOrCode) return false;
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+function saveLocalBackup(payloadStr) {
+  if (!payloadStr || typeof payloadStr !== 'string') return;
+  try {
+    window.localStorage?.setItem(LOCAL_BACKUP_KEY, JSON.stringify({
+      payload: payloadStr,
+      savedAt: Date.now()
+    }));
+
+    const rawHist = window.localStorage?.getItem(LOCAL_HISTORY_KEY);
+    const history = rawHist ? JSON.parse(rawHist) : [];
+    const safeHist = Array.isArray(history) ? history : [];
+    const lastEntry = safeHist[safeHist.length - 1];
+    if (!lastEntry || lastEntry.payload !== payloadStr) {
+      safeHist.push({ payload: payloadStr, savedAt: Date.now() });
+      window.localStorage?.setItem(LOCAL_HISTORY_KEY, JSON.stringify(safeHist.slice(-5)));
+    }
+  } catch (err) {
+    // Ignore storage quota / sandboxed iframe restrictions
+  }
+}
+
+function loadLocalBackup() {
+  try {
+    const raw = window.localStorage?.getItem(LOCAL_BACKUP_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.payload === 'string' && parsed.payload.length > 20) {
+      return parsed;
+    }
+  } catch (err) {
+    // Ignore read errors
+  }
+  return null;
+}
+
+function refreshUiAfterHydration({ celebrate = false } = {}) {
+  try {
+    const track = document.getElementById('carouselTrack');
+    if (track) track.dataset.dayIds = '';
+    plannerHooks.renderAll();
+    if (appStore.state.days[appStore.activeCarouselIndex]) {
+      plannerHooks.updateBackdropForDay(appStore.state.days[appStore.activeCarouselIndex]);
+    }
+    plannerHooks.syncLiveWeatherForActiveDay();
+    plannerHooks.prefetchAllDaysWeather();
+    plannerHooks.prefetchAllCardPhotos();
+    refreshTripTravelRoutes();
+    if (celebrate) plannerHooks.checkAndCelebrateVacation();
+  } catch (uiErr) {
+    console.warn('UI refresh after cloud hydration encountered an error:', uiErr);
+  }
+}
 
 export function updateSyncStatus(text, tone = 'info') {
   const wrap = document.getElementById('syncStatusText');
@@ -1069,21 +1164,97 @@ export function serializeStateForCloud() {
 }
 
 export async function persistStateNow() {
-  if (!db || !cloudDocRef || isApplyingRemote) return;
+  if (isApplyingRemote) return;
+
+  // Guard 1: Never overwrite Firestore before initial cloud read succeeds
+  if (!db || !cloudDocRef || cloudSyncState !== 'ready') {
+    if (cloudSyncState === 'loading') {
+      updateSyncStatus('Waiting for cloud load...', 'info');
+    } else if (cloudSyncState === 'error') {
+      updateSyncStatus('Cloud paused · Saved locally', 'error');
+      if (!isBootDefaultState) saveLocalBackup(serializeStateForCloud());
+    }
+    return;
+  }
+
+  const nextPayload = serializeStateForCloud();
+
+  // Guard 2: Skip redundant write if nothing actually changed
+  if (nextPayload === lastSyncedCloudPayload) {
+    updateSyncStatus('Cloud synced', 'saved');
+    return;
+  }
+
+  // Guard 3: Refuse to accidentally overwrite real saved trips with untouched boot default state
+  if (
+    isBootDefaultState &&
+    lastSyncedCloudPayload &&
+    !isPristineDefaultPayload(lastSyncedCloudPayload) &&
+    isPristineDefaultPayload(nextPayload)
+  ) {
+    console.warn('Blocked accidental overwrite of saved cloud trips with boot default state.');
+    updateSyncStatus('Protected saved trips', 'error');
+    showToast('Blocked accidental default overwrite', 'error');
+    return;
+  }
+
   try {
     updateSyncStatus('Syncing cloud...', 'saving');
+    const nowTs = Date.now();
+
+    // Guard 4: Mirror previous valid cloud snapshot to backup doc before replacing main doc
+    if (
+      cloudBackupDocRef &&
+      lastSyncedCloudPayload &&
+      lastSyncedCloudPayload !== nextPayload &&
+      !isPristineDefaultPayload(lastSyncedCloudPayload)
+    ) {
+      setDoc(cloudBackupDocRef, {
+        payload: lastSyncedCloudPayload,
+        backedUpAt: nowTs,
+        sourceUpdatedAt: lastRemoteUpdatedAt || nowTs
+      }).catch(() => {
+        // Backup doc is best-effort; never block main save
+      });
+    }
+
     await setDoc(cloudDocRef, {
-      payload: serializeStateForCloud(),
-      updatedAt: Date.now()
+      payload: nextPayload,
+      updatedAt: nowTs
     });
+
+    lastSyncedCloudPayload = nextPayload;
+    lastRemoteUpdatedAt = nowTs;
+    saveLocalBackup(nextPayload);
     updateSyncStatus('Cloud synced', 'saved');
   } catch (err) {
-    updateSyncStatus('Sync failed · Check Firestore', 'error');
+    saveLocalBackup(nextPayload);
+    updateSyncStatus('Sync failed · Saved locally', 'error');
   }
 }
 
 export function scheduleCloudSave() {
-  if (isApplyingRemote || !db || !cloudDocRef) return;
+  if (isApplyingRemote) return;
+
+  // User triggered an intentional edit
+  isBootDefaultState = false;
+
+  // Always update local backup immediately once hydrated
+  if (cloudSyncState === 'ready') {
+    saveLocalBackup(serializeStateForCloud());
+  }
+
+  // Block cloud writes until initial Firestore hydration finishes cleanly
+  if (!db || !cloudDocRef || cloudSyncState !== 'ready') {
+    if (cloudSyncState === 'loading') {
+      updateSyncStatus('Loading cloud first...', 'info');
+    } else if (cloudSyncState === 'error') {
+      saveLocalBackup(serializeStateForCloud());
+      updateSyncStatus('Offline · Saved locally', 'error');
+    }
+    return;
+  }
+
   updateSyncStatus('Saving...', 'saving');
   clearTimeout(saveDebounceTimer);
   saveDebounceTimer = setTimeout(() => {
@@ -1092,50 +1263,135 @@ export function scheduleCloudSave() {
 }
 
 export async function initCloudSync() {
+  cloudSyncState = 'loading';
+  updateSyncStatus('Connecting cloud...', 'info');
+
+  // 1. Pre-hydrate UI immediately from localStorage backup (read-only) so saved trips show right away
+  const localBackup = loadLocalBackup();
+  if (localBackup?.payload && !isPristineDefaultPayload(localBackup.payload)) {
+    try {
+      const parsedLocal = JSON.parse(localBackup.payload);
+      isApplyingRemote = true;
+      if (applyParsedPayload(parsedLocal)) {
+        isBootDefaultState = false;
+      }
+    } catch (err) {
+      // Ignore corrupt local backup
+    } finally {
+      isApplyingRemote = false;
+    }
+    refreshUiAfterHydration({ celebrate: false });
+  }
+
   try {
-    updateSyncStatus('Connecting cloud...', 'info');
     const app = initializeApp(MY_FIREBASE_CONFIG);
     db = getFirestore(app);
     cloudDocRef = doc(db, 'tripPlanner', MY_TRIP_SYNC_ID);
+    cloudBackupDocRef = doc(db, 'tripPlanner', `${MY_TRIP_SYNC_ID}-backup`);
 
+    // 2. Authoritative initial read BEFORE enabling any cloud writes
+    const initialSnap = await getDoc(cloudDocRef);
+
+    if (initialSnap.exists() && initialSnap.data()?.payload) {
+      const remotePayload = initialSnap.data().payload;
+      const remoteUpdatedAt = Number(initialSnap.data()?.updatedAt) || 0;
+
+      let parsedRemote = null;
+      try {
+        parsedRemote = JSON.parse(remotePayload);
+      } catch (parseErr) {
+        // Never overwrite corrupted cloud data
+        cloudSyncState = 'error';
+        updateSyncStatus('Cloud data unreadable · Saves paused', 'error');
+        showToast('Cloud data could not be read — saving paused to protect your trips', 'error');
+        return;
+      }
+
+      let applied = false;
+      isApplyingRemote = true;
+      try {
+        applied = applyParsedPayload(parsedRemote);
+      } finally {
+        isApplyingRemote = false;
+      }
+
+      if (!applied) {
+        cloudSyncState = 'error';
+        updateSyncStatus('Invalid cloud format · Saves paused', 'error');
+        return;
+      }
+
+      lastSyncedCloudPayload = remotePayload;
+      lastRemoteUpdatedAt = remoteUpdatedAt;
+      isBootDefaultState = isPristineDefaultPayload(remotePayload);
+      saveLocalBackup(remotePayload);
+      cloudSyncState = 'ready';
+      updateSyncStatus('Cloud synced', 'saved');
+      refreshUiAfterHydration({ celebrate: true });
+    } else {
+      // Cloud document genuinely does not exist yet — DO NOT auto-overwrite with defaults.
+      // Only save when the user makes an actual change.
+      cloudSyncState = 'ready';
+      updateSyncStatus(localBackup ? 'Loaded local backup' : 'Cloud ready', 'saved');
+    }
+
+    // 3. Attach real-time listener for multi-device sync (NEVER auto-writes on empty snapshot)
     onSnapshot(
       cloudDocRef,
       (snap) => {
-        if (snap.exists() && snap.data()?.payload) {
-          const incomingPayload = snap.data().payload;
-          if (incomingPayload !== serializeStateForCloud()) {
-            try {
-              const parsed = JSON.parse(incomingPayload);
-              isApplyingRemote = true;
-              if (applyParsedPayload(parsed)) {
-                const track = document.getElementById('carouselTrack');
-                if (track) track.dataset.dayIds = '';
-                plannerHooks.renderAll();
-                if (appStore.state.days[appStore.activeCarouselIndex]) {
-                  plannerHooks.updateBackdropForDay(appStore.state.days[appStore.activeCarouselIndex]);
-                }
-                plannerHooks.syncLiveWeatherForActiveDay();
-                plannerHooks.prefetchAllDaysWeather();
-                plannerHooks.prefetchAllCardPhotos();
-                refreshTripTravelRoutes();
-                plannerHooks.checkAndCelebrateVacation();
-              }
-              isApplyingRemote = false;
-            } catch (parseErr) {
-              isApplyingRemote = false;
-            }
-          }
-          updateSyncStatus('Cloud synced', 'saved');
-        } else {
-          persistStateNow();
+        if (snap.metadata?.hasPendingWrites) return;
+        if (!snap.exists() || !snap.data()?.payload) {
+          // Never blindly overwrite Firestore if a snapshot appears empty
+          return;
         }
+
+        const incomingPayload = snap.data().payload;
+        const incomingUpdatedAt = Number(snap.data()?.updatedAt) || 0;
+
+        if (incomingPayload === lastSyncedCloudPayload || incomingPayload === serializeStateForCloud()) {
+          lastSyncedCloudPayload = incomingPayload;
+          if (incomingUpdatedAt) lastRemoteUpdatedAt = incomingUpdatedAt;
+          updateSyncStatus('Cloud synced', 'saved');
+          return;
+        }
+
+        // Ignore stale snapshots older than our last confirmed remote write
+        if (incomingUpdatedAt && lastRemoteUpdatedAt && incomingUpdatedAt < lastRemoteUpdatedAt) {
+          return;
+        }
+
+        let parsed = null;
+        try {
+          parsed = JSON.parse(incomingPayload);
+        } catch (parseErr) {
+          return;
+        }
+
+        let applied = false;
+        isApplyingRemote = true;
+        try {
+          applied = applyParsedPayload(parsed);
+        } finally {
+          isApplyingRemote = false;
+        }
+
+        if (applied) {
+          lastSyncedCloudPayload = incomingPayload;
+          lastRemoteUpdatedAt = incomingUpdatedAt || Date.now();
+          isBootDefaultState = isPristineDefaultPayload(incomingPayload);
+          saveLocalBackup(incomingPayload);
+          refreshUiAfterHydration({ celebrate: true });
+        }
+        updateSyncStatus('Cloud synced', 'saved');
       },
       () => {
-        updateSyncStatus('Check Firestore rules', 'error');
+        cloudSyncState = 'error';
+        updateSyncStatus('Cloud disconnected · Saves paused', 'error');
       }
     );
   } catch (err) {
-    updateSyncStatus('Firebase unavailable', 'error');
+    cloudSyncState = 'error';
+    updateSyncStatus('Firebase offline · Local only', 'error');
   }
 }
 

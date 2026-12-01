@@ -3,31 +3,55 @@ import {
   registerPlannerHooks,
   renderStaticIcons,
   updateClock,
-  setWeatherPanelExpanded,
-  setBookiPanelExpanded,
-  setNotesPanelExpanded,
-  refreshWeatherDayNightAuto,
-  syncLiveWeatherForActiveDay,
-  setActiveCarouselIndex,
-  renderCarousel,
-  updateBackdropForDay,
-  prefetchAllDaysWeather,
-  prefetchAllCardPhotos,
   refreshTripTravelRoutes,
   initCloudSync,
-  checkAndCelebrateVacation,
-  extractPlainTextFromRichHtml,
   showToast,
   copyTextToClipboard,
   closeModal
 } from './trip-planner.js';
 
 import {
+  registerWeatherHooks,
+  setWeatherPanelExpanded,
+  refreshWeatherDayNightAuto,
+  syncLiveWeatherForActiveDay,
+  prefetchAllDaysWeather
+} from './trip-weather.js';
+
+import {
+  registerSpotlightHooks,
+  setActiveCarouselIndex,
+  renderForecastStrip,
+  renderCarousel,
+  updateBackdropForDay,
+  prefetchAllCardPhotos,
+  checkAndCelebrateVacation
+} from './trip-spotlight.js';
+
+import {
+  normalizeReservationItem,
+  normalizeTripBookiAndNotes,
+  setBookiPanelExpanded,
+  setNotesPanelExpanded,
+  openReservationModal,
+  initRichNotesEditor,
+  extractPlainTextFromRichHtml
+} from './trip-booki.js';
+
+import {
+  getReadinessStats,
+  openChecklistCategoryModal
+} from './trip-checklist.js';
+
+import {
+  openBudgetModal
+} from './trip-budget-estimator.js';
+
+import {
   registerDetailHooks,
   scrollToTimelineEvent,
   renderItinerary,
   renderAll,
-  initRichNotesEditor,
   openSavePdfFlow
 } from './trip-planner-detail.js';
 
@@ -39,13 +63,6 @@ import {
 import {
   openHeroModal,
   openTripsModal,
-  openReservationModal,
-  cycleReservationStatus,
-  handleDragReorderReservation,
-  deleteReservation,
-  openChecklistCategoryModal,
-  openChecklistItemModal,
-  openBudgetModal,
   openDayModal,
   confirmDeleteDay,
   openEventModal,
@@ -65,11 +82,31 @@ import {
 } from './trip-planner-creator.js';
 
 /**
- * Connect Cross-Module Callbacks (Prevents Circular Imports)
+ * Connect Cross-Module Callbacks (Keeps All Module Imports Strictly One-Way)
  */
 registerPlannerHooks({
   renderAll,
   renderItinerary,
+  updateBackdropForDay,
+  syncLiveWeatherForActiveDay,
+  prefetchAllDaysWeather,
+  prefetchAllCardPhotos,
+  checkAndCelebrateVacation,
+  getReadinessStats,
+  normalizeReservationItem,
+  normalizeTripBookiAndNotes
+});
+
+registerWeatherHooks({
+  onWeatherUpdated: () => {
+    renderForecastStrip();
+    renderCarousel();
+  }
+});
+
+registerSpotlightHooks({
+  renderItinerary,
+  syncLiveWeatherForActiveDay,
   openDayModal,
   confirmDeleteDay,
   openEventModal
@@ -81,13 +118,6 @@ registerDetailHooks({
   openEventModal,
   deleteEvent,
   moveEvent,
-  openChecklistCategoryModal,
-  openChecklistItemModal,
-  openBudgetModal,
-  openReservationModal,
-  cycleReservationStatus,
-  handleDragReorderReservation,
-  deleteReservation,
   handleDragReorderEvent,
   handleDragMoveToTimeSlot,
   handleDragMoveAcrossDays,
@@ -298,6 +328,7 @@ function bindGlobalEvents() {
  */
 bindMobileViewportGuards();
 renderStaticIcons();
+setWeatherPanelExpanded(appStore.weatherPanelExpanded);
 setBookiPanelExpanded(appStore.bookiPanelExpanded);
 setNotesPanelExpanded(appStore.notesPanelExpanded);
 updateClock();

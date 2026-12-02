@@ -1,6 +1,7 @@
 import {
   ICONS,
   appStore,
+  plannerHooks,
   esc,
   getCategoryMeta,
   getStopMapUrl,
@@ -21,7 +22,6 @@ import {
 } from './trip-spotlight.js';
 
 import {
-  RESERVATION_TYPE_META,
   RESERVATION_STATUS_META,
   formatBookingDateTime,
   getBookingLinkLabel,
@@ -36,7 +36,11 @@ import {
 } from './trip-checklist.js';
 
 import {
-  getItemFinalCost,
+  CURRENCY_META,
+  formatMoney,
+  getItemHomeTotals,
+  getBudgetAnalytics,
+  convertHomeToTripCurrency,
   renderBudget
 } from './trip-budget-estimator.js';
 
@@ -91,7 +95,7 @@ function clearAllDragVisuals() {
 }
 
 /**
- * Two-Way Sync: Jump from a Mapify Pin Popup straight to the Timeline Card
+ * Two-Way Sync: Jump from a Mapify Pin Popup or Budget Badge straight to the Timeline Card
  */
 export function scrollToTimelineEvent(dayId, eventId) {
   const days = appStore.state.days || [];
@@ -207,6 +211,7 @@ function renderTransitConnectorHtml(leg) {
  */
 export function renderItinerary() {
   const state = appStore.state;
+  const homeCur = state.budget?.homeCurrency || 'USD';
   const container = document.getElementById('itineraryContainer');
   const activeDayPill = document.getElementById('activeDayPill');
   const viewSingleBtn = document.getElementById('viewSingleBtn');
@@ -317,6 +322,13 @@ export function renderItinerary() {
                   const isJustDone = appStore.justCompletedEventId === ev.id;
                   const hasDuration = Number(ev.durationMinutes) > 0;
 
+                  const evCostCur = ev.costCurrency || homeCur;
+                  const hasEvFin = ev.finalCost !== null && ev.finalCost !== '' && ev.finalCost !== undefined && Number.isFinite(Number(ev.finalCost));
+                  const hasEvEst = Number(ev.estimatedCost) > 0;
+                  const hasEvCost = hasEvFin || hasEvEst;
+                  const evCostVal = hasEvFin ? Number(ev.finalCost) : Number(ev.estimatedCost || 0);
+                  const evCostTag = hasEvFin ? 'Final' : 'Est.';
+
                   const cardStates = [
                     'timeline-card rounded-2xl border p-3 sm:p-4 overflow-hidden',
                     ev.isFixed ? 'is-fixed' : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.065] hover:border-white/20',
@@ -382,7 +394,7 @@ export function renderItinerary() {
 
                             <!-- Content Body -->
                             <div class="min-w-0 flex-1 space-y-1.5">
-                              <!-- Time Slot Row + Inline Quick Slot Picker + Fixed / Reservation Badges -->
+                              <!-- Time Slot Row + Inline Quick Slot Picker + Fixed / Cost Badges -->
                               <div class="flex flex-wrap items-center gap-1.5">
                                 <label title="Click to change start time slot" class="relative inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-orange-500/15 hover:bg-orange-500/25 border border-orange-400/30 text-xs font-bold tracking-tight text-orange-200 cursor-pointer transition-colors tabular-nums">
                                   <span>${esc(ev.time)}</span>
@@ -419,6 +431,24 @@ export function renderItinerary() {
                                 <span class="px-2 py-0.5 rounded-full bg-black/25 border border-white/10 text-[10px] font-medium text-white/60">
                                   ${esc(cat.label)}
                                 </span>
+
+                                ${hasEvCost ? (ev.syncToBudget ? `
+                                  <button
+                                    type="button"
+                                    data-action="jump-budget"
+                                    data-event="${esc(ev.id)}"
+                                    title="Synced to Budget Estimator · Click to jump to Budget row"
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/18 hover:bg-emerald-500/32 border border-emerald-400/40 text-[10px] font-bold text-emerald-200 transition-all cursor-pointer tabular-nums"
+                                  >
+                                    <span>${ICONS.syncLink}</span>
+                                    <span>${esc(formatMoney(evCostVal, evCostCur, { compact: true }))}</span>
+                                    <span class="opacity-75 font-medium">${evCostTag}</span>
+                                  </button>
+                                ` : `
+                                  <span class="px-2 py-0.5 rounded-full bg-white/8 border border-white/15 text-[10px] font-semibold text-white/80 tabular-nums">
+                                    ${esc(formatMoney(evCostVal, evCostCur, { compact: true }))} ${evCostTag}
+                                  </span>
+                                `) : ''}
                               </div>
 
                               <!-- Activity Description -->
@@ -525,6 +555,7 @@ export function renderItinerary() {
       if (action === 'toggle-travel-mode') detailHooks.toggleEventTravelMode(day, event, mode);
       if (action === 'auto-fit-day') detailHooks.handleAutoFitDay(day);
       if (action === 'focus-map') focusEventOnMap(day, event);
+      if (action === 'jump-budget') plannerHooks.scrollToBudgetRow('schedule', event);
     });
   });
 
@@ -660,7 +691,7 @@ export function renderAll() {
 
 /**
  * ============================================================================
- * GLASSMORPHISM SPATIAL PDF ENGINE (Includes Booki, Custom Categories & Travel)
+ * GLASSMORPHISM SPATIAL PDF ENGINE (Multi-Currency, Travelers, Splits & Booki)
  * ============================================================================
  */
 function loadImageForCanvas(url, timeoutMs = 4500) {
@@ -888,8 +919,29 @@ function pdfSafeText(str) {
     .replace(/—/g, '-')
     .replace(/–/g, '-')
     .replace(/−/g, '-')
+    .replace(/→/g, '->')
+    .replace(/≈/g, '~')
     .replace(/[“”]/g, '"')
     .replace(/[‘’]/g, "'");
+}
+
+function pdfSafeMoney(amount, currencyCode = 'USD') {
+  const code = String(currencyCode || 'USD').toUpperCase();
+  const meta = CURRENCY_META[code] || CURRENCY_META.USD;
+  const num = Number(amount) || 0;
+  const sign = num < 0 ? '-' : '';
+  const formatted = Math.abs(num).toLocaleString('en-US', {
+    minimumFractionDigits: meta.decimals,
+    maximumFractionDigits: meta.decimals
+  });
+  // Built-in jsPDF Helvetica supports ASCII + £/¥ cleanly; use ISO code for other non-Latin symbols
+  if (code === 'USD') return `${sign}$${formatted}`;
+  if (code === 'GBP') return `${sign}£${formatted}`;
+  if (code === 'JPY') return `${sign}¥${formatted}`;
+  if (['CAD', 'AUD', 'NZD', 'MXN', 'SGD', 'HKD', 'TWD', 'BRL'].includes(code)) {
+    return `${sign}${meta.symbol}${formatted}`;
+  }
+  return `${sign}${code} ${formatted}`;
 }
 
 export async function buildTripPdfDocument(onProgress = () => {}) {
@@ -899,6 +951,12 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
 
   const state = appStore.state;
   const tripStats = analyzeTripTimeline(state);
+  const budgetAnalytics = getBudgetAnalytics(state);
+  const homeCur = budgetAnalytics.homeCur;
+  const tripCur = budgetAnalytics.tripCur;
+  const travelers = Array.isArray(state.budget?.travelers) ? state.budget.travelers : [];
+  const travelerById = new Map(travelers.map((t) => [t.id, t]));
+
   const activeDay = state.days[appStore.activeCarouselIndex] || state.days[0];
   const themeKey = resolveSceneForDay(activeDay);
   const activeBgUrl = appStore.currentBackdropUrl || activeDay?.resolvedBgPhoto || REAL_THEME_BACKDROPS[themeKey] || REAL_THEME_BACKDROPS.lights;
@@ -957,10 +1015,8 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
   paintPageBackdrop(true);
   onProgress(60, 'Rendering frosted glass itinerary & timeline...', 2);
 
-  const estTotalNum = state.budget.items.reduce((acc, i) => acc + (Number(i.estimated) || 0), 0);
-  const finTotalNum = state.budget.items.reduce((acc, i) => acc + (getItemFinalCost(i) || 0), 0);
-  const estTotalFmt = `$${estTotalNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const finTotalFmt = `$${finTotalNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const estTotalFmt = pdfSafeMoney(budgetAnalytics.estTotalHome, homeCur);
+  const finTotalFmt = pdfSafeMoney(budgetAnalytics.finTotalHome, homeCur);
   const readiness = getReadinessStats();
 
   const subText = pdfSafeText(state.meta.subtitle || '');
@@ -1025,7 +1081,7 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
   const kpis = [
     { label: 'TRIP LENGTH', val: state.meta.tripLength || '-', accent: [251, 146, 60] },
     { label: 'TOTAL TRAVEL', val: `${formatDistance(tripStats.totalDistanceMiles)} • ${formatDuration(tripStats.totalTravelMinutes)}`, accent: [56, 189, 248] },
-    { label: 'ESTIMATED TOTAL', val: estTotalFmt, accent: [251, 191, 36] },
+    { label: `ESTIMATED (${homeCur})`, val: estTotalFmt, accent: [251, 191, 36] },
     { label: `READY • ${readiness.percent}%`, val: `${finTotalFmt} final`, accent: [52, 211, 153] }
   ];
 
@@ -1185,7 +1241,13 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
       }
 
       const statusPrefix = ev.completed ? '[DONE] ' : '';
-      const evText = pdfSafeText(`${statusPrefix}${ev.text || ''}`);
+      const hasEvFin = ev.finalCost !== null && ev.finalCost !== '' && ev.finalCost !== undefined && Number.isFinite(Number(ev.finalCost));
+      const hasEvEst = Number(ev.estimatedCost) > 0;
+      const evCostSuffix = (hasEvFin || hasEvEst)
+        ? ` [${pdfSafeMoney(hasEvFin ? ev.finalCost : ev.estimatedCost, ev.costCurrency || homeCur)} ${hasEvFin ? 'final' : 'est.'}]`
+        : '';
+
+      const evText = pdfSafeText(`${statusPrefix}${ev.text || ''}${evCostSuffix}`);
       const isInherited = !ev.location && dayStats.inheritedEventId === ev.id && Boolean(dayStats.inheritedStartLocation);
       const displayLoc = ev.location || (isInherited ? dayStats.inheritedStartLocation : '');
       const evMapUrl = getStopMapUrl(displayLoc);
@@ -1278,7 +1340,7 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
   });
 
   // ==================== BOOKI GLASS MODULE ====================
-  onProgress(74, 'Crafting Booki bookings, budget & checklist...', 3);
+  onProgress(74, 'Crafting Booki bookings, budget & splits...', 3);
   const reservationsList = Array.isArray(state.reservations) ? state.reservations : [];
   if (reservationsList.length > 0) {
     ensureSpace(88);
@@ -1309,19 +1371,26 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
     y += 28;
 
     reservationsList.forEach((res) => {
-      const tMeta = RESERVATION_TYPE_META[res.type] || RESERVATION_TYPE_META.hotel;
+      const tMeta = getCategoryMeta(res.type);
       const sMeta = RESERVATION_STATUS_META[res.status] || RESERVATION_STATUS_META.pending;
 
       const startFmt = formatBookingDateTime(res.startDate, res.startTime, res.checkIn);
       const endFmt = formatBookingDateTime(res.endDate, res.endTime, res.checkOut);
       const timeSegments = [];
-      if (startFmt) timeSegments.push(`${tMeta.startLabel}: ${startFmt}`);
-      if (endFmt) timeSegments.push(`${tMeta.endLabel}: ${endFmt}`);
+      if (startFmt) timeSegments.push(`${tMeta.startLabel || 'Start'}: ${startFmt}`);
+      if (endFmt) timeSegments.push(`${tMeta.endLabel || 'End'}: ${endFmt}`);
       const timeLine = pdfSafeText(timeSegments.join('   •   '));
+
+      const hasResFin = res.finalCost !== null && res.finalCost !== '' && res.finalCost !== undefined && Number.isFinite(Number(res.finalCost));
+      const hasResEst = Number(res.estimatedCost) > 0;
+      const resCostText = (hasResFin || hasResEst)
+        ? `Cost: ${pdfSafeMoney(hasResFin ? res.finalCost : res.estimatedCost, res.costCurrency || homeCur)} (${hasResFin ? 'Final' : 'Est.'})`
+        : '';
 
       const metaSegments = [];
       if (res.provider) metaSegments.push(res.provider);
       if (res.location) metaSegments.push(res.location);
+      if (resCostText) metaSegments.push(resCostText);
       const metaLine = pdfSafeText(metaSegments.join('  •  '));
 
       const linkLabel = getBookingLinkLabel(res);
@@ -1419,16 +1488,17 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
     y += 8;
   }
 
-  // ==================== BUDGET COMPARISON GLASS MODULE ====================
-  onProgress(82, 'Crafting glass budget, checklist & notes...', 3);
+  // ==================== BUDGET COMPARISON & TRAVELER SPLITS GLASS MODULE ====================
+  onProgress(82, 'Crafting glass budget, traveler splits & checklist...', 3);
   const budgetHeaderH = 62;
-  ensureSpace(160);
+  ensureSpace(165);
 
-  const estimatedRowsH = state.budget.items.reduce((sum, it) => {
+  const activeBudgetItems = (state.budget?.items || []).filter((i) => !i.isExcluded);
+  const estimatedRowsH = activeBudgetItems.reduce((sum, it) => {
     const subCount = Array.isArray(it.finalEntries) ? it.finalEntries.length : 0;
     return sum + (it.note ? 28 : 20) + (subCount * 12);
   }, 0);
-  const totalBudgetCardH = budgetHeaderH + estimatedRowsH + 54;
+  const totalBudgetCardH = budgetHeaderH + estimatedRowsH + (tripCur ? 72 : 56);
 
   if (y + totalBudgetCardH <= pageH - 46) {
     drawGlassCard(doc, margin, y, contentW, totalBudgetCardH, 16, {
@@ -1449,18 +1519,19 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.2);
   doc.setTextColor(56, 189, 248);
-  doc.text('UTILITIES • FINANCE', margin + 18, y + 18);
+  doc.text(pdfSafeText(`FINANCIAL COMMAND CENTER • ${homeCur}${tripCur ? ` -> ${tripCur}` : ''}`), margin + 18, y + 18);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
   doc.setTextColor(255, 255, 255);
   doc.text('Budget Estimator (Estimated vs. Final)', margin + 18, y + 34);
 
+  const partySummaryText = `${state.budget.adults} Adults • ${state.budget.kids} Kids • ${state.budget.infants} Infant`;
   drawGlassPill(
     doc,
     margin + contentW - 196,
     y + 18,
-    pdfSafeText(`${state.budget.adults} Adults • ${state.budget.kids} Kids • ${state.budget.infants} Infant`),
+    pdfSafeText(partySummaryText),
     {
       bgRgb: [255, 255, 255],
       bgAlpha: 0.12,
@@ -1476,9 +1547,9 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
   doc.setFontSize(7.2);
   doc.setTextColor(148, 163, 184);
   doc.text('EXPENSE & DETAILS', margin + 18, y);
-  doc.text('ESTIMATED', margin + contentW - 104, y, { align: 'right' });
+  doc.text(`ESTIMATED (${homeCur})`, margin + contentW - 108, y, { align: 'right' });
   doc.setTextColor(125, 211, 252);
-  doc.text('FINAL', margin + contentW - 18, y, { align: 'right' });
+  doc.text(`FINAL (${homeCur})`, margin + contentW - 18, y, { align: 'right' });
 
   setPdfAlpha(doc, 0.16);
   doc.setDrawColor(255, 255, 255);
@@ -1487,12 +1558,13 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
   setPdfAlpha(doc, 1);
   y += 16;
 
-  state.budget.items.forEach((item) => {
-    const finVal = getItemFinalCost(item);
-    const hasFin = finVal !== null;
+  activeBudgetItems.forEach((item) => {
+    const { estHome, finHome } = getItemHomeTotals(item, state.budget);
+    const hasFin = finHome !== null;
     const subEntries = Array.isArray(item.finalEntries) ? item.finalEntries : [];
     const baseRowH = item.note ? 28 : 20;
     const rowH = baseRowH + subEntries.length * 12;
+
     if (ensureSpace(rowH + 12)) {
       drawGlassCard(doc, margin, y - 6, contentW, rowH + 8, 8, {
         fillRgb: [16, 19, 28],
@@ -1502,19 +1574,25 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
       });
     }
 
+    const srcPrefix = item.sourceType === 'booki'
+      ? '[Booki] '
+      : item.sourceType === 'schedule'
+        ? `[${item.sourceBadge || 'Schedule'}] `
+        : '';
+
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
     doc.setTextColor(248, 250, 252);
-    doc.text(pdfSafeText(item.label || ''), margin + 18, y);
+    doc.text(pdfSafeText(`${srcPrefix}${item.label || ''}`), margin + 18, y, { maxWidth: contentW - 220 });
 
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(226, 232, 240);
-    doc.text(`$${(Number(item.estimated) || 0).toFixed(2)}`, margin + contentW - 104, y, { align: 'right' });
+    doc.text(pdfSafeMoney(estHome, homeCur), margin + contentW - 108, y, { align: 'right' });
 
     doc.setFont('helvetica', 'bold');
     if (hasFin) {
       doc.setTextColor(125, 211, 252);
-      doc.text(`$${finVal.toFixed(2)}`, margin + contentW - 18, y, { align: 'right' });
+      doc.text(pdfSafeMoney(finHome, homeCur), margin + contentW - 18, y, { align: 'right' });
     } else {
       doc.setTextColor(100, 116, 139);
       doc.text('-', margin + contentW - 18, y, { align: 'right' });
@@ -1531,19 +1609,23 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
 
     if (subEntries.length > 0) {
       subEntries.forEach((entry) => {
+        const assignees = (entry.assigneeIds || [])
+          .map((id) => travelerById.get(id)?.name)
+          .filter(Boolean);
+        const whoSuffix = assignees.length > 0 ? ` (${assignees.join(', ')})` : '';
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(7.4);
         doc.setTextColor(186, 230, 253);
-        doc.text(pdfSafeText(`• ${entry.detail}`), margin + 28, subY, { maxWidth: contentW - 160 });
+        doc.text(pdfSafeText(`• ${entry.detail}${whoSuffix}`), margin + 28, subY, { maxWidth: contentW - 160 });
         doc.setFont('helvetica', 'bold');
-        doc.text(`$${(Number(entry.amount) || 0).toFixed(2)}`, margin + contentW - 18, subY, { align: 'right' });
+        doc.text(pdfSafeMoney(entry.amount, entry.currency || item.currency || homeCur), margin + contentW - 18, subY, { align: 'right' });
         subY += 12;
       });
     }
     y += rowH;
   });
 
-  ensureSpace(46);
+  ensureSpace(64);
   setPdfAlpha(doc, 0.22);
   doc.setDrawColor(255, 255, 255);
   doc.line(margin + 18, y, margin + contentW - 18, y);
@@ -1553,17 +1635,88 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
   doc.setTextColor(226, 232, 240);
-  doc.text('Estimated Total', margin + 18, y);
+  doc.text(`Estimated Total (${homeCur})`, margin + 18, y);
   doc.text(estTotalFmt, margin + contentW - 18, y, { align: 'right' });
 
   y += 16;
   doc.setFontSize(11);
   doc.setTextColor(253, 186, 116);
-  doc.text('Final Cost', margin + 18, y);
+  doc.text(`Final Cost (${homeCur})`, margin + 18, y);
   doc.setTextColor(125, 211, 252);
   doc.text(finTotalFmt, margin + contentW - 18, y, { align: 'right' });
 
-  y += 28;
+  if (tripCur && tripCur !== homeCur) {
+    const estTrip = convertHomeToTripCurrency(budgetAnalytics.estTotalHome, state.budget);
+    const finTrip = convertHomeToTripCurrency(budgetAnalytics.finTotalHome, state.budget);
+    y += 15;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(186, 230, 253);
+    doc.text(
+      pdfSafeText(`Trip Currency (${tripCur}): Est. ~ ${pdfSafeMoney(estTrip, tripCur)}   •   Final ~ ${pdfSafeMoney(finTrip, tripCur)}`),
+      margin + 18,
+      y
+    );
+  }
+
+  y += 24;
+
+  // ==================== TRAVELERS & PER-PERSON SPLIT CARD ====================
+  if (budgetAnalytics.travelerSplits.length > 0) {
+    const splitCardH = 38 + budgetAnalytics.travelerSplits.length * 16 + (budgetAnalytics.settlements.length * 13);
+    ensureSpace(Math.min(splitCardH + 12, 140));
+
+    drawGlassCard(doc, margin, y, contentW, splitCardH, 14, {
+      fillRgb: [16, 19, 28],
+      fillAlpha: 0.74,
+      tintAlpha: 0.05,
+      borderAlpha: 0.22
+    });
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.2);
+    doc.setTextColor(56, 189, 248);
+    doc.text('TRAVELER ROSTER & EXPENSE SPLITS', margin + 18, y + 16);
+
+    let sy = y + 32;
+    budgetAnalytics.travelerSplits.forEach((s) => {
+      const trv = s.traveler;
+      const extras = [trv.dietary, trv.gearNeeds, trv.docReady ? 'ID Ready' : ''].filter(Boolean).join(' • ');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.4);
+      doc.setTextColor(255, 255, 255);
+      doc.text(pdfSafeText(`${trv.name} (${trv.group.toUpperCase()})`), margin + 18, sy);
+
+      if (extras) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.4);
+        doc.setTextColor(148, 163, 184);
+        doc.text(pdfSafeText(extras), margin + 148, sy, { maxWidth: contentW - 265 });
+      }
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.4);
+      doc.setTextColor(125, 211, 252);
+      doc.text(pdfSafeMoney(s.totalShare, homeCur), margin + contentW - 18, sy, { align: 'right' });
+      sy += 16;
+    });
+
+    if (budgetAnalytics.settlements.length > 0) {
+      budgetAnalytics.settlements.forEach((st) => {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.8);
+        doc.setTextColor(110, 231, 183);
+        doc.text(
+          pdfSafeText(`Settle Up: ${st.from.name} pays ${st.to.name} ${pdfSafeMoney(st.amount, homeCur)}`),
+          margin + 18,
+          sy
+        );
+        sy += 13;
+      });
+    }
+
+    y += splitCardH + 16;
+  }
 
   // ==================== READINESS CHECKLIST GLASS MODULE ====================
   ensureSpace(100);
@@ -1735,7 +1888,7 @@ export async function openSavePdfFlow() {
 
         <div>
           <h4 id="pdfStatusTitle" class="text-base font-semibold text-white">Capturing your live landscape backdrop...</h4>
-          <p id="pdfStatusSub" class="text-xs text-white/60 mt-1">Compositing translucent glass cards, Booki bookings, budget &amp; notes</p>
+          <p id="pdfStatusSub" class="text-xs text-white/60 mt-1">Compositing translucent glass cards, Booki bookings, traveler splits &amp; notes</p>
         </div>
 
         <div class="relative h-2.5 w-full rounded-full bg-white/10 overflow-hidden">

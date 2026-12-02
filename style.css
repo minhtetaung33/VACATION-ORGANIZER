@@ -1241,6 +1241,66 @@ body::-webkit-scrollbar,
 }
 
 /* ============================================================================
+   FINANCIAL COMMAND CENTER (BUDGET ESTIMATOR · TRAVELERS · SPLITS & FX)
+   ============================================================================ */
+
+.budget-badge-icon {
+  animation: bookiFloatGlow 4.6s ease-in-out infinite;
+  box-shadow: 0 8px 24px -6px rgba(56, 189, 248, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.budget-kpi-card {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms ease,
+    background-color 240ms ease,
+    box-shadow 260ms ease;
+}
+
+.budget-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.72);
+}
+
+.budget-cat-segment {
+  transform-origin: left center;
+  border-radius: 999px;
+  animation: budgetSegmentGrow 580ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes budgetSegmentGrow {
+  0%   { transform: scaleX(0); opacity: 0.3; }
+  100% { transform: scaleX(1); opacity: 1; }
+}
+
+.budget-tab-btn:active,
+.split-chip:active {
+  transform: scale(0.95);
+}
+
+.split-chip.is-selected {
+  box-shadow: 0 0 14px -3px rgba(56, 189, 248, 0.45);
+}
+
+.traveler-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 40px -14px rgba(0, 0, 0, 0.72);
+}
+
+/* Two-Way Jump Pulse Highlight (Booki <-> Budget <-> Day Schedule) */
+.sync-jump-pulse {
+  animation: syncJumpPulse 1450ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes syncJumpPulse {
+  0%   { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.85); border-color: rgba(52, 211, 153, 0.95); background-color: rgba(16, 185, 129, 0.16); transform: scale(1.01); }
+  55%  { box-shadow: 0 0 32px 4px rgba(56, 189, 248, 0.42); border-color: rgba(56, 189, 248, 0.85); }
+  100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); transform: scale(1); }
+}
+
+/* ============================================================================
    BOOKI RESERVATIONS, CALENDAR PICKERS & RICH-TEXT NOTES VAULT
    ============================================================================ */
 
@@ -1879,6 +1939,11 @@ body::-webkit-scrollbar,
   .weather-scene *,
   .weather-scene::before,
   .booki-badge-icon,
+  .budget-badge-icon,
+  .budget-kpi-card,
+  .budget-cat-segment,
+  .traveler-card,
+  .sync-jump-pulse,
   .cat-icon-badge,
   .cat-icon-badge *,
   .cat-icon-badge::before,

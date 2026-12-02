@@ -1,8 +1,14 @@
 import {
   ICONS,
+  UNIFIED_CATEGORIES,
+  CATEGORY_KEY_ALIASES,
   appStore,
+  plannerHooks,
   uid,
   esc,
+  resolveCategoryKey,
+  getAllCategories,
+  getCategoryMeta,
   getStopMapUrl,
   getStopLocationLabel,
   showToast,
@@ -13,93 +19,16 @@ import {
   scheduleCloudSave
 } from './trip-planner.js';
 
+import {
+  CURRENCY_META,
+  formatMoney,
+  getSupportedCurrencyOptionsHtml
+} from './trip-budget-estimator.js';
+
 /**
- * ============================================================================
- * BOOKI CATEGORIES & STATUS METADATA
- * ============================================================================
+ * Shared Category Alias (Keeps backwards compatibility for PDF export & legacy imports)
  */
-export const RESERVATION_TYPE_META = {
-  hotel: {
-    label: 'Hotel / Airbnb',
-    shortLabel: 'Hotels',
-    icon: 'hotel',
-    style: 'bg-gradient-to-br from-indigo-500/25 to-blue-500/20 border-indigo-400/40 text-indigo-300 shadow-indigo-500/15',
-    accent: 'bg-gradient-to-r from-indigo-400 via-sky-400 to-transparent',
-    rgb: [129, 140, 248],
-    titlePlaceholder: 'e.g. The Mission Inn Hotel & Spa · Palm Desert Airbnb',
-    providerPlaceholder: 'e.g. Booking.com · Marriott · Airbnb Host',
-    locationPlaceholder: 'e.g. 3649 Mission Inn Ave, Riverside, CA',
-    startLabel: 'Check-In',
-    endLabel: 'Check-Out',
-    linkLabelPlaceholder: 'e.g. Marriott, Airbnb',
-    codePlaceholder: 'e.g. HTL-849201',
-    notePlaceholder: 'e.g. Early check-in requested, door code #4821, parking pass...'
-  },
-  flight: {
-    label: 'Flight',
-    shortLabel: 'Flights',
-    icon: 'plane',
-    style: 'bg-gradient-to-br from-sky-500/25 to-cyan-500/20 border-sky-400/40 text-sky-300 shadow-sky-500/15',
-    accent: 'bg-gradient-to-r from-sky-400 via-cyan-300 to-transparent',
-    rgb: [56, 189, 248],
-    titlePlaceholder: 'e.g. LAX → PSP · Delta DL 1422',
-    providerPlaceholder: 'e.g. Delta Air Lines · Terminal 3 · Seats 12A/12B',
-    locationPlaceholder: 'e.g. Los Angeles (LAX) → Palm Springs (PSP)',
-    startLabel: 'Departure',
-    endLabel: 'Arrival',
-    linkLabelPlaceholder: 'e.g. Delta Check-In',
-    codePlaceholder: 'e.g. PNR-X7K9M2',
-    notePlaceholder: 'e.g. Boarding Group 2, 1 carry-on + stroller gate check...'
-  },
-  car: {
-    label: 'Rental Car',
-    shortLabel: 'Rental Car',
-    icon: 'drive',
-    style: 'bg-gradient-to-br from-emerald-500/25 to-teal-500/20 border-emerald-400/40 text-emerald-300 shadow-emerald-500/15',
-    accent: 'bg-gradient-to-r from-emerald-400 via-teal-300 to-transparent',
-    rgb: [52, 211, 153],
-    titlePlaceholder: 'e.g. Midsize SUV · Enterprise',
-    providerPlaceholder: 'e.g. Enterprise · Hertz · Turo',
-    locationPlaceholder: 'e.g. PSP Airport Rental Center',
-    startLabel: 'Pick-Up',
-    endLabel: 'Drop-Off',
-    linkLabelPlaceholder: 'e.g. Enterprise, Turo',
-    codePlaceholder: 'e.g. CAR-559012',
-    notePlaceholder: 'e.g. Full-to-full fuel policy, car seat requested, Skip the Counter...'
-  },
-  restaurant: {
-    label: 'Restaurant',
-    shortLabel: 'Dining',
-    icon: 'food',
-    style: 'bg-gradient-to-br from-amber-500/25 to-orange-500/20 border-amber-400/40 text-amber-300 shadow-amber-500/15',
-    accent: 'bg-gradient-to-r from-amber-400 via-orange-400 to-transparent',
-    rgb: [251, 191, 36],
-    titlePlaceholder: 'e.g. Peaks Restaurant · Sunset Dinner',
-    providerPlaceholder: 'e.g. OpenTable · Party of 3 (2 Adults, 1 Infant)',
-    locationPlaceholder: 'e.g. Mountain Station, Palm Springs, CA',
-    startLabel: 'Reservation',
-    endLabel: 'End Time',
-    linkLabelPlaceholder: 'e.g. Peaks Dining, Menu',
-    codePlaceholder: 'e.g. OT-39284',
-    notePlaceholder: 'e.g. Window table requested, high chair needed, 15-min grace period...'
-  },
-  ticket: {
-    label: 'Attraction & Tickets',
-    shortLabel: 'Tickets',
-    icon: 'ticket',
-    style: 'bg-gradient-to-br from-rose-500/25 to-fuchsia-500/20 border-rose-400/40 text-rose-300 shadow-rose-500/15',
-    accent: 'bg-gradient-to-r from-rose-400 via-fuchsia-400 to-transparent',
-    rgb: [251, 113, 133],
-    titlePlaceholder: 'e.g. WildLights Day + Night Bundle · Tramway',
-    providerPlaceholder: 'e.g. Official Site · 2 Adults, 1 Infant (Free)',
-    locationPlaceholder: 'e.g. The Living Desert Zoo, Palm Desert, CA',
-    startLabel: 'Start / Entry',
-    endLabel: 'End / Exit',
-    linkLabelPlaceholder: 'e.g. Tram, 123 Farm',
-    codePlaceholder: 'e.g. TKT-904821',
-    notePlaceholder: 'e.g. Mobile QR code saved in Apple Wallet, arrive 15 mins early...'
-  }
-};
+export const RESERVATION_TYPE_META = UNIFIED_CATEGORIES;
 
 export const RESERVATION_STATUS_META = {
   confirmed: {
@@ -127,6 +56,8 @@ export const RESERVATION_STATUS_META = {
     rgb: [251, 113, 133]
   }
 };
+
+const CORE_BOOKI_FILTER_KEYS = ['hotel', 'flight', 'drive', 'food', 'ticket'];
 
 /**
  * ============================================================================
@@ -239,8 +170,21 @@ export function getBookingLinkLabel(res) {
   return 'Website';
 }
 
-export function normalizeReservationItem(raw) {
-  const type = RESERVATION_TYPE_META[raw?.type] ? raw.type : 'hotel';
+function resolveReservationCategoryKey(rawType, customCategoriesList = null) {
+  const key = String(rawType || '').trim();
+  if (!key) return 'hotel';
+  if (UNIFIED_CATEGORIES[key]) return key;
+  if (CATEGORY_KEY_ALIASES[key]) return CATEGORY_KEY_ALIASES[key];
+  const customs = Array.isArray(customCategoriesList)
+    ? customCategoriesList
+    : (Array.isArray(appStore.state?.customCategories) ? appStore.state.customCategories : []);
+  if (customs.some((c) => c?.id === key)) return key;
+  if (key.startsWith('cat-')) return key;
+  return 'hotel';
+}
+
+export function normalizeReservationItem(raw, customCategoriesList = null) {
+  const type = resolveReservationCategoryKey(raw?.type, customCategoriesList);
   const status = RESERVATION_STATUS_META[raw?.status] ? raw.status : 'pending';
 
   let startDate = String(raw?.startDate || '').trim();
@@ -265,6 +209,15 @@ export function normalizeReservationItem(raw) {
   const checkIn = formatBookingDateTime(startDate, startTime, rawCheckIn);
   const checkOut = formatBookingDateTime(endDate, endTime, rawCheckOut);
 
+  const rawCur = String(raw?.costCurrency || '').toUpperCase();
+  const costCurrency = CURRENCY_META[rawCur] ? rawCur : '';
+  const estimatedCost = raw?.estimatedCost !== null && raw?.estimatedCost !== '' && raw?.estimatedCost !== undefined && Number.isFinite(Number(raw.estimatedCost))
+    ? Math.max(0, Number(raw.estimatedCost))
+    : null;
+  const finalCost = raw?.finalCost !== null && raw?.finalCost !== '' && raw?.finalCost !== undefined && Number.isFinite(Number(raw.finalCost))
+    ? Math.max(0, Number(raw.finalCost))
+    : null;
+
   return {
     id: raw?.id || uid('res'),
     type,
@@ -281,7 +234,13 @@ export function normalizeReservationItem(raw) {
     confirmationNumber: String(raw?.confirmationNumber || '').trim(),
     bookingUrl: String(raw?.bookingUrl || '').trim(),
     bookingLinkLabel: String(raw?.bookingLinkLabel || '').trim(),
-    notes: String(raw?.notes || '').trim()
+    notes: String(raw?.notes || '').trim(),
+    syncToBudget: Boolean(raw?.syncToBudget),
+    costCurrency,
+    estimatedCost,
+    finalCost,
+    assigneeIds: Array.isArray(raw?.assigneeIds) ? raw.assigneeIds.filter(Boolean) : [],
+    paidById: String(raw?.paidById || '').trim()
   };
 }
 
@@ -487,7 +446,7 @@ function convertLegacyLinkToReservation(lk) {
   const type = icon === 'hotel'
     ? 'hotel'
     : icon === 'dining'
-      ? 'restaurant'
+      ? 'food'
       : 'ticket';
 
   return normalizeReservationItem({
@@ -517,12 +476,12 @@ function normalizeUrlForCompare(url) {
 
 /**
  * Normalize Cloud-Loaded Booki Reservations, Legacy Links & Rich Notes
- * (Registered into plannerHooks by main.js so trip-planner.js stays lean & one-way)
  */
 export function normalizeTripBookiAndNotes(rawTrip, isDefaultThanksgiving, baseTrip) {
+  const customList = Array.isArray(rawTrip?.customCategories) ? rawTrip.customCategories : [];
   const normalizedReservations = Array.isArray(rawTrip?.reservations)
-    ? rawTrip.reservations.map((r) => normalizeReservationItem(r)).filter((r) => r.title)
-    : (isDefaultThanksgiving ? (baseTrip.reservations || []).map((r) => normalizeReservationItem(r)) : []);
+    ? rawTrip.reservations.map((r) => normalizeReservationItem(r, customList)).filter((r) => r.title)
+    : (isDefaultThanksgiving ? (baseTrip.reservations || []).map((r) => normalizeReservationItem(r, customList)) : []);
 
   if (Array.isArray(rawTrip?.links) && rawTrip.links.length > 0) {
     const existingUrls = new Set(
@@ -558,7 +517,7 @@ export function normalizeTripBookiAndNotes(rawTrip, isDefaultThanksgiving, baseT
 
 /**
  * ============================================================================
- * BOOKI & PERSONAL NOTES PANEL VISIBILITY TOGGLES
+ * BOOKI & PERSONAL NOTES PANEL VISIBILITY TOGGLES + TWO-WAY JUMP
  * ============================================================================
  */
 export function setBookiPanelExpanded(expanded) {
@@ -604,9 +563,37 @@ export function setNotesPanelExpanded(expanded) {
   }
 }
 
+export function scrollToReservationCard(reservationId) {
+  if (!reservationId) return;
+  if (!appStore.bookiPanelExpanded) {
+    setBookiPanelExpanded(true);
+  }
+  if (appStore.vaultTypeFilter !== 'all' || appStore.vaultStatusFilter !== 'all') {
+    appStore.vaultTypeFilter = 'all';
+    appStore.vaultStatusFilter = 'all';
+  }
+  appStore.justHighlightedResId = reservationId;
+  renderReservations();
+
+  requestAnimationFrame(() => {
+    const card = document.querySelector(`[data-res-id="${reservationId}"]`);
+    if (card) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.classList.remove('sync-jump-pulse');
+      void card.offsetWidth;
+      card.classList.add('sync-jump-pulse');
+    }
+    setTimeout(() => {
+      if (appStore.justHighlightedResId === reservationId) {
+        appStore.justHighlightedResId = null;
+      }
+    }, 1500);
+  });
+}
+
 /**
  * ============================================================================
- * BOOKI CARDS RENDERER WITH DRAG & DROP REORDERING
+ * BOOKI CARDS RENDERER WITH UNIFIED CATEGORIES, COST PILLS & DRAG & DROP
  * ============================================================================
  */
 let activeReservationDragId = null;
@@ -620,6 +607,9 @@ function clearReservationDragVisuals() {
 export function renderReservations() {
   const state = appStore.state;
   const list = Array.isArray(state.reservations) ? state.reservations : [];
+  const homeCur = state.budget?.homeCurrency || 'USD';
+  const allCats = getAllCategories();
+
   const summaryEl = document.getElementById('vaultStatusSummary');
   const catFiltersEl = document.getElementById('vaultCategoryFilters');
   const statusFiltersEl = document.getElementById('vaultStatusFilters');
@@ -628,16 +618,17 @@ export function renderReservations() {
   if (!container) return;
 
   const countsByStatus = { confirmed: 0, pending: 0, cancelled: 0 };
-  const countsByType = { hotel: 0, flight: 0, car: 0, restaurant: 0, ticket: 0 };
+  const countsByType = {};
+  Object.keys(allCats).forEach((k) => { countsByType[k] = 0; });
 
   list.forEach((item) => {
     const s = RESERVATION_STATUS_META[item.status] ? item.status : 'pending';
-    const t = RESERVATION_TYPE_META[item.type] ? item.type : 'hotel';
+    const t = resolveCategoryKey(item.type);
     countsByStatus[s]++;
-    countsByType[t]++;
+    countsByType[t] = (countsByType[t] || 0) + 1;
   });
 
-  // 1. Live Status Counters in Header (Click to Toggle Status Filter)
+  // 1. Live Status Counters in Header
   if (summaryEl) {
     if (list.length === 0) {
       summaryEl.innerHTML = `
@@ -674,9 +665,9 @@ export function renderReservations() {
     }
   }
 
-  // 2. Category Filter Pills
+  // 2. Unified Category Filter Pills (Core 5 + Any Used Shared Category + All Custom Categories)
   if (catFiltersEl) {
-    const activeType = appStore.vaultTypeFilter || 'all';
+    const activeType = appStore.vaultTypeFilter === 'all' ? 'all' : resolveCategoryKey(appStore.vaultTypeFilter);
     const allBtnHtml = `
       <button
         type="button"
@@ -692,21 +683,28 @@ export function renderReservations() {
       </button>
     `;
 
-    const typeBtnsHtml = Object.entries(RESERVATION_TYPE_META).map(([key, meta]) => {
-      const active = activeType === key;
-      const count = countsByType[key] || 0;
+    const visibleCatEntries = Object.values(allCats).filter((cat) =>
+      CORE_BOOKI_FILTER_KEYS.includes(cat.id) ||
+      cat.isCustom ||
+      (countsByType[cat.id] || 0) > 0 ||
+      activeType === cat.id
+    );
+
+    const typeBtnsHtml = visibleCatEntries.map((meta) => {
+      const active = activeType === meta.id;
+      const count = countsByType[meta.id] || 0;
       return `
         <button
           type="button"
-          data-vault-type="${key}"
+          data-vault-type="${esc(meta.id)}"
           class="vault-filter-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold cursor-pointer ${
             active
               ? `${meta.style} ring-1 ring-white/40 shadow-sm`
               : 'bg-black/30 border-white/10 text-white/60 hover:bg-white/10 hover:text-white'
           }"
         >
-          <span class="w-3.5 h-3.5 flex items-center justify-center shrink-0">${ICONS[meta.icon]}</span>
-          <span>${esc(meta.shortLabel)}</span>
+          <span class="w-3.5 h-3.5 flex items-center justify-center shrink-0">${ICONS[meta.icon] || ICONS.star}</span>
+          <span>${esc(meta.shortLabel || meta.label)}</span>
           ${count > 0 ? `<span class="text-[10px] opacity-80 tabular-nums">${count}</span>` : ''}
         </button>
       `;
@@ -760,8 +758,9 @@ export function renderReservations() {
   }
 
   // 4. Filter & Render Draggable Booking Cards
+  const activeTypeResolved = appStore.vaultTypeFilter === 'all' ? 'all' : resolveCategoryKey(appStore.vaultTypeFilter);
   const filtered = list.filter((item) => {
-    const matchType = appStore.vaultTypeFilter === 'all' || item.type === appStore.vaultTypeFilter;
+    const matchType = activeTypeResolved === 'all' || resolveCategoryKey(item.type) === activeTypeResolved;
     const matchStatus = appStore.vaultStatusFilter === 'all' || item.status === appStore.vaultStatusFilter;
     return matchType && matchStatus;
   });
@@ -774,7 +773,7 @@ export function renderReservations() {
         </div>
         <div class="space-y-1">
           <div class="text-sm font-semibold text-white">No Bookings Added Yet</div>
-          <p class="text-xs text-white/55 max-w-md mx-auto">Add stays, flights, rental cars, dining reservations, attraction tickets, confirmation numbers, and official links.</p>
+          <p class="text-xs text-white/55 max-w-md mx-auto">Add stays, flights, rental cars, dining reservations, attraction tickets, costs, confirmation numbers, and official links.</p>
         </div>
         <button type="button" data-vault-empty-add="1" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-orange-500/90 to-sky-500/90 hover:from-orange-400 hover:to-sky-400 text-white shadow-md transition-all cursor-pointer">
           ${ICONS.plus}
@@ -789,7 +788,7 @@ export function renderReservations() {
   }
 
   if (filtered.length === 0) {
-    const activeCatMeta = RESERVATION_TYPE_META[appStore.vaultTypeFilter];
+    const activeCatMeta = activeTypeResolved !== 'all' ? getCategoryMeta(activeTypeResolved) : null;
     container.innerHTML = `
       <div class="col-span-full rounded-2xl border border-dashed border-white/15 bg-black/25 p-5 text-center space-y-3">
         <p class="text-xs sm:text-sm text-white/65">No bookings match your active filter.</p>
@@ -798,9 +797,9 @@ export function renderReservations() {
             Show All Bookings
           </button>
           ${activeCatMeta ? `
-            <button type="button" data-vault-add-filtered="${esc(appStore.vaultTypeFilter)}" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-orange-500/85 to-sky-500/85 hover:from-orange-400 hover:to-sky-400 text-white cursor-pointer">
+            <button type="button" data-vault-add-filtered="${esc(activeTypeResolved)}" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-orange-500/85 to-sky-500/85 hover:from-orange-400 hover:to-sky-400 text-white cursor-pointer">
               ${ICONS.plus}
-              <span>Add ${esc(activeCatMeta.shortLabel)}</span>
+              <span>Add ${esc(activeCatMeta.shortLabel || activeCatMeta.label)}</span>
             </button>
           ` : ''}
         </div>
@@ -818,7 +817,7 @@ export function renderReservations() {
   }
 
   container.innerHTML = filtered.map((res, idx) => {
-    const typeMeta = RESERVATION_TYPE_META[res.type] || RESERVATION_TYPE_META.hotel;
+    const typeMeta = getCategoryMeta(res.type);
     const statusMeta = RESERVATION_STATUS_META[res.status] || RESERVATION_STATUS_META.pending;
     const isCancelled = res.status === 'cancelled';
     const isJustMoved = appStore.justMovedReservationId === res.id;
@@ -827,6 +826,13 @@ export function renderReservations() {
     const displayEnd = formatBookingDateTime(res.endDate, res.endTime, res.checkOut);
     const hasTimes = Boolean(displayStart || displayEnd);
     const linkTitle = getBookingLinkLabel(res);
+
+    const costCur = res.costCurrency || homeCur;
+    const hasFinalCost = res.finalCost !== null && res.finalCost !== '' && res.finalCost !== undefined && Number.isFinite(Number(res.finalCost));
+    const hasEstCost = Number(res.estimatedCost) > 0;
+    const hasAnyCost = hasFinalCost || hasEstCost;
+    const displayCostVal = hasFinalCost ? Number(res.finalCost) : Number(res.estimatedCost || 0);
+    const costLabel = hasFinalCost ? 'Final' : 'Est.';
 
     return `
       <article
@@ -844,8 +850,8 @@ export function renderReservations() {
               <span title="Drag to rearrange Booki cards" class="drag-handle p-1 -ml-1.5 mt-1 rounded-lg text-white/30 hover:text-sky-300 hover:bg-white/10 transition-colors shrink-0">
                 ${ICONS.grip}
               </span>
-              <span title="${esc(typeMeta.label)}" class="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 shadow-md ${typeMeta.style}">
-                ${ICONS[typeMeta.icon]}
+              <span title="${esc(typeMeta.label)}" class="cat-icon-badge ${esc(typeMeta.anim || '')} w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 shadow-md ${typeMeta.style}">
+                ${ICONS[typeMeta.icon] || ICONS.star}
               </span>
               <div class="min-w-0 flex-1">
                 <div class="text-[10px] font-bold uppercase tracking-widest text-white/55">${esc(typeMeta.label)}</div>
@@ -871,13 +877,13 @@ export function renderReservations() {
             <div class="grid ${displayStart && displayEnd ? 'grid-cols-2' : 'grid-cols-1'} gap-2">
               ${displayStart ? `
                 <div class="rounded-xl bg-black/35 border border-white/10 px-2.5 py-2 min-w-0">
-                  <div class="text-[9px] font-bold uppercase tracking-wider text-sky-300/85">${esc(typeMeta.startLabel)}</div>
+                  <div class="text-[9px] font-bold uppercase tracking-wider text-sky-300/85">${esc(typeMeta.startLabel || 'Start')}</div>
                   <div class="text-[11px] font-semibold text-white/95 mt-0.5 break-words tabular-nums">${esc(displayStart)}</div>
                 </div>
               ` : ''}
               ${displayEnd ? `
                 <div class="rounded-xl bg-black/35 border border-white/10 px-2.5 py-2 min-w-0">
-                  <div class="text-[9px] font-bold uppercase tracking-wider text-orange-300/85">${esc(typeMeta.endLabel)}</div>
+                  <div class="text-[9px] font-bold uppercase tracking-wider text-orange-300/85">${esc(typeMeta.endLabel || 'End')}</div>
                   <div class="text-[11px] font-semibold text-white/95 mt-0.5 break-words tabular-nums">${esc(displayEnd)}</div>
                 </div>
               ` : ''}
@@ -892,6 +898,28 @@ export function renderReservations() {
                   ${esc(getStopLocationLabel(res.location))}
                 </a>
               ` : `<span class="truncate">${esc(res.location)}</span>`}
+            </div>
+          ` : ''}
+
+          ${hasAnyCost ? `
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${res.syncToBudget ? `
+                <button
+                  type="button"
+                  data-jump-budget-res="${esc(res.id)}"
+                  title="Synced to Budget Estimator · Click to view in Budget"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/28 border border-emerald-400/35 text-[11px] font-bold text-emerald-200 transition-all cursor-pointer tabular-nums"
+                >
+                  <span>${ICONS.syncLink}</span>
+                  <span>${esc(formatMoney(displayCostVal, costCur))}</span>
+                  <span class="text-[9px] uppercase tracking-wider text-emerald-300/80">${costLabel} · In Budget</span>
+                </button>
+              ` : `
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/8 border border-white/15 text-[11px] font-semibold text-white/80 tabular-nums">
+                  <span>${esc(formatMoney(displayCostVal, costCur))}</span>
+                  <span class="text-[9px] uppercase tracking-wider text-white/45">${costLabel}</span>
+                </span>
+              `}
             </div>
           ` : ''}
 
@@ -954,6 +982,12 @@ export function renderReservations() {
     btn.addEventListener('click', () => {
       const code = btn.dataset.copyCode;
       copyTextToClipboard(code, `Copied confirmation # ${code}`);
+    });
+  });
+
+  container.querySelectorAll('[data-jump-budget-res]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      plannerHooks.scrollToBudgetRow('booki', btn.dataset.jumpBudgetRes);
     });
   });
 
@@ -1032,17 +1066,24 @@ export function renderReservations() {
 
 /**
  * ============================================================================
- * BOOKI ADD / EDIT RESERVATION MODAL & CARD MUTATIONS
+ * BOOKI ADD / EDIT RESERVATION MODAL (UNIFIED CATEGORIES + BUDGET COST SYNC)
  * ============================================================================
  */
 export function openReservationModal(reservationId = null, preselectedType = null) {
   const state = appStore.state;
   if (!Array.isArray(state.reservations)) state.reservations = [];
   const existing = reservationId ? state.reservations.find((r) => r.id === reservationId) : null;
+  const allCats = getAllCategories();
+  const budget = state.budget || {};
+  const homeCur = budget.homeCurrency || 'USD';
+  const defaultCur = existing?.costCurrency || budget.tripCurrency || homeCur;
+  const travelers = Array.isArray(budget.travelers) ? budget.travelers : [];
 
-  let selectedType = (existing?.type && RESERVATION_TYPE_META[existing.type])
-    ? existing.type
-    : (preselectedType && RESERVATION_TYPE_META[preselectedType] ? preselectedType : 'hotel');
+  let selectedType = existing?.type
+    ? resolveCategoryKey(existing.type)
+    : (preselectedType ? resolveCategoryKey(preselectedType) : 'hotel');
+  if (!allCats[selectedType]) selectedType = 'hotel';
+
   let selectedStatus = (existing?.status && RESERVATION_STATUS_META[existing.status])
     ? existing.status
     : 'confirmed';
@@ -1062,23 +1103,23 @@ export function openReservationModal(reservationId = null, preselectedType = nul
   const initStartFormatted = formatBookingDateTime(initStartDate, initStartTime, existing?.checkIn || '');
   const initEndFormatted = formatBookingDateTime(initEndDate, initEndTime, existing?.checkOut || '');
 
-  const typeMeta = RESERVATION_TYPE_META[selectedType];
+  const typeMeta = allCats[selectedType] || getCategoryMeta('hotel');
   const statusMeta = RESERVATION_STATUS_META[selectedStatus];
   const inp = 'w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:outline-none focus:ring-2 focus:ring-sky-400/40 transition-all';
   const pickerInp = 'booki-picker-input w-full rounded-xl border border-white/15 bg-black/50 px-2.5 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-400/40 transition-all tabular-nums';
 
-  const typeButtonsHtml = Object.entries(RESERVATION_TYPE_META).map(([key, meta]) => `
+  const typeButtonsHtml = Object.values(allCats).map((meta) => `
     <button
       type="button"
-      data-res-type="${key}"
+      data-res-type="${esc(meta.id)}"
       class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-        selectedType === key
+        selectedType === meta.id
           ? `${meta.style} ring-1 ring-white/50 shadow-md scale-[1.02]`
           : 'bg-black/35 border-white/10 text-white/65 hover:bg-white/10 hover:text-white'
       }"
     >
-      <span class="shrink-0">${ICONS[meta.icon]}</span>
-      <span class="truncate">${esc(meta.shortLabel)}</span>
+      <span class="shrink-0">${ICONS[meta.icon] || ICONS.star}</span>
+      <span class="truncate">${esc(meta.shortLabel || meta.label)}</span>
     </button>
   `).join('');
 
@@ -1097,6 +1138,13 @@ export function openReservationModal(reservationId = null, preselectedType = nul
     </button>
   `).join('');
 
+  const initAssignee = existing?.assigneeIds?.[0] || '';
+  const initPaidBy = existing?.paidById || '';
+  const travelerSelectOptions = `<option value="" class="bg-slate-900">Split All Travelers</option>` +
+    travelers.map((t) => `<option value="${esc(t.id)}" class="bg-slate-900" ${initAssignee === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
+  const paidBySelectOptions = `<option value="" class="bg-slate-900">Not tracked</option>` +
+    travelers.map((t) => `<option value="${esc(t.id)}" class="bg-slate-900" ${initPaidBy === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
+
   openModal({
     title: existing ? 'Edit Booking / Reservation' : 'Add Booking / Reservation',
     bodyHtml: `
@@ -1104,7 +1152,7 @@ export function openReservationModal(reservationId = null, preselectedType = nul
         <div class="rounded-2xl bg-black/35 border border-white/15 px-3.5 py-3 flex items-center justify-between gap-3">
           <div class="flex items-center gap-2.5 min-w-0">
             <span id="rPreviewIcon" class="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${typeMeta.style}">
-              ${ICONS[typeMeta.icon]}
+              ${ICONS[typeMeta.icon] || ICONS.star}
             </span>
             <div class="min-w-0">
               <div id="rPreviewType" class="text-[10px] font-bold uppercase tracking-widest text-sky-300">${esc(typeMeta.label)}</div>
@@ -1118,7 +1166,10 @@ export function openReservationModal(reservationId = null, preselectedType = nul
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-white/65 mb-1.5">Booking Category</label>
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <label class="block text-xs font-semibold text-white/65">Shared Trip Category</label>
+            <button id="rQuickNewCatBtn" type="button" class="text-[11px] font-semibold text-sky-300 hover:text-sky-200 cursor-pointer">+ Manage Categories</button>
+          </div>
           <div id="rTypeGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">${typeButtonsHtml}</div>
         </div>
 
@@ -1147,7 +1198,7 @@ export function openReservationModal(reservationId = null, preselectedType = nul
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div class="rounded-2xl border border-sky-400/25 bg-sky-500/[0.06] p-3 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <span id="rStartLabel" class="text-[11px] font-bold uppercase tracking-wider text-sky-300">${esc(typeMeta.startLabel)}</span>
+                <span id="rStartLabel" class="text-[11px] font-bold uppercase tracking-wider text-sky-300">${esc(typeMeta.startLabel || 'Start')}</span>
                 <button id="rClearStartBtn" type="button" class="text-[10px] font-medium text-white/45 hover:text-white cursor-pointer">Clear</button>
               </div>
               <div class="grid grid-cols-2 gap-1.5">
@@ -1167,7 +1218,7 @@ export function openReservationModal(reservationId = null, preselectedType = nul
 
             <div class="rounded-2xl border border-orange-400/25 bg-orange-500/[0.06] p-3 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <span id="rEndLabel" class="text-[11px] font-bold uppercase tracking-wider text-orange-300">${esc(typeMeta.endLabel)}</span>
+                <span id="rEndLabel" class="text-[11px] font-bold uppercase tracking-wider text-orange-300">${esc(typeMeta.endLabel || 'End')}</span>
                 <button id="rClearEndBtn" type="button" class="text-[10px] font-medium text-white/45 hover:text-white cursor-pointer">Clear</button>
               </div>
               <div class="grid grid-cols-2 gap-1.5">
@@ -1184,6 +1235,48 @@ export function openReservationModal(reservationId = null, preselectedType = nul
                 ${esc(initEndFormatted || 'Optional end date & time')}
               </div>
             </div>
+          </div>
+
+          <!-- Budget & Cost Sync Card -->
+          <div class="rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.06] p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input id="rSyncBudget" type="checkbox" ${existing?.syncToBudget ? 'checked' : ''} class="w-4 h-4 rounded accent-emerald-400 cursor-pointer" />
+                <span class="text-xs font-bold text-emerald-200 flex items-center gap-1.5">
+                  <span>${ICONS.syncLink}</span>
+                  <span>Sync Cost to Budget Estimator</span>
+                </span>
+              </label>
+              <span class="text-[10px] text-white/45">Auto-updates on edit/delete</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[10px] font-semibold text-white/60 mb-1">Currency</label>
+                <select id="rCostCurrency" class="${inp} py-2 text-xs">${getSupportedCurrencyOptionsHtml(defaultCur)}</select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-white/60 mb-1">Estimated Cost</label>
+                <input id="rEstCost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" value="${existing?.estimatedCost ?? ''}" class="${inp} py-2 text-xs text-right tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-sky-200/80 mb-1">Final Cost</label>
+                <input id="rFinalCost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="—" value="${existing?.finalCost ?? ''}" class="${inp} py-2 text-xs text-right tabular-nums border-sky-400/25" />
+              </div>
+            </div>
+
+            ${travelers.length > 0 ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] font-semibold text-white/55 mb-1">For Traveler</label>
+                  <select id="rCostAssignee" class="${inp} py-2 text-xs">${travelerSelectOptions}</select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-white/55 mb-1">Paid By</label>
+                  <select id="rCostPaidBy" class="${inp} py-2 text-xs">${paidBySelectOptions}</select>
+                </div>
+              </div>
+            ` : ''}
           </div>
 
           <div>
@@ -1228,6 +1321,11 @@ export function openReservationModal(reservationId = null, preselectedType = nul
           const endDate = document.getElementById('rEndDate').value.trim();
           const endTime = document.getElementById('rEndTime').value.trim();
 
+          const estRaw = document.getElementById('rEstCost')?.value.trim() || '';
+          const finRaw = document.getElementById('rFinalCost')?.value.trim() || '';
+          const assigneeVal = document.getElementById('rCostAssignee')?.value || '';
+          const paidByVal = document.getElementById('rCostPaidBy')?.value || '';
+
           const payload = normalizeReservationItem({
             id: existing ? existing.id : uid('res'),
             type: selectedType,
@@ -1244,25 +1342,32 @@ export function openReservationModal(reservationId = null, preselectedType = nul
             confirmationNumber: document.getElementById('rCode').value.trim(),
             bookingUrl,
             bookingLinkLabel: document.getElementById('rLinkLabel').value.trim(),
-            notes: document.getElementById('rNotes').value.trim()
+            notes: document.getElementById('rNotes').value.trim(),
+            syncToBudget: Boolean(document.getElementById('rSyncBudget')?.checked),
+            costCurrency: document.getElementById('rCostCurrency')?.value || homeCur,
+            estimatedCost: estRaw !== '' ? Math.max(0, Number(estRaw) || 0) : null,
+            finalCost: finRaw !== '' ? Math.max(0, Number(finRaw) || 0) : null,
+            assigneeIds: assigneeVal ? [assigneeVal] : [],
+            paidById: paidByVal
           });
 
           if (existing) {
             Object.assign(existing, payload);
-            showToast('Booking updated');
+            showToast(payload.syncToBudget ? 'Booking & Budget updated' : 'Booking updated');
           } else {
             state.reservations.push(payload);
-            if (appStore.vaultTypeFilter !== 'all' && appStore.vaultTypeFilter !== payload.type) {
+            if (appStore.vaultTypeFilter !== 'all' && resolveCategoryKey(appStore.vaultTypeFilter) !== payload.type) {
               appStore.vaultTypeFilter = 'all';
             }
             if (appStore.vaultStatusFilter !== 'all' && appStore.vaultStatusFilter !== payload.status) {
               appStore.vaultStatusFilter = 'all';
             }
-            showToast(`Added "${payload.title}" to Booki`);
+            showToast(payload.syncToBudget ? `Added "${payload.title}" & synced to Budget` : `Added "${payload.title}" to Booki`);
           }
 
           closeModal();
           renderReservations();
+          plannerHooks.syncBudgetFromSources();
           scheduleCloudSave();
         }
       }
@@ -1287,6 +1392,22 @@ export function openReservationModal(reservationId = null, preselectedType = nul
   const previewTypeEl = document.getElementById('rPreviewType');
   const previewTitleEl = document.getElementById('rPreviewTitle');
   const previewStatusEl = document.getElementById('rPreviewStatus');
+  const syncChkEl = document.getElementById('rSyncBudget');
+  const estCostEl = document.getElementById('rEstCost');
+  const finCostEl = document.getElementById('rFinalCost');
+
+  let userTouchedSyncChk = Boolean(existing);
+  syncChkEl?.addEventListener('change', () => {
+    userTouchedSyncChk = true;
+  });
+
+  const autoEnableSyncIfCostEntered = () => {
+    if (userTouchedSyncChk || !syncChkEl) return;
+    const hasVal = (estCostEl?.value.trim() !== '') || (finCostEl?.value.trim() !== '');
+    if (hasVal) syncChkEl.checked = true;
+  };
+  estCostEl?.addEventListener('input', autoEnableSyncIfCostEntered);
+  finCostEl?.addEventListener('input', autoEnableSyncIfCostEntered);
 
   function syncDateTimePreviews() {
     const startStr = formatBookingDateTime(startDateEl?.value, startTimeEl?.value, '');
@@ -1303,12 +1424,12 @@ export function openReservationModal(reservationId = null, preselectedType = nul
   }
 
   function syncReservationModalUI() {
-    const tMeta = RESERVATION_TYPE_META[selectedType] || RESERVATION_TYPE_META.hotel;
+    const tMeta = allCats[selectedType] || getCategoryMeta('hotel');
     const sMeta = RESERVATION_STATUS_META[selectedStatus] || RESERVATION_STATUS_META.confirmed;
 
     if (previewIconEl) {
       previewIconEl.className = `w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${tMeta.style}`;
-      previewIconEl.innerHTML = ICONS[tMeta.icon];
+      previewIconEl.innerHTML = ICONS[tMeta.icon] || ICONS.star;
     }
     if (previewTypeEl) previewTypeEl.textContent = tMeta.label;
     if (previewTitleEl) previewTitleEl.textContent = titleEl?.value.trim() || `New ${tMeta.label}`;
@@ -1320,15 +1441,15 @@ export function openReservationModal(reservationId = null, preselectedType = nul
     if (titleEl) titleEl.placeholder = tMeta.titlePlaceholder;
     if (providerEl) providerEl.placeholder = tMeta.providerPlaceholder;
     if (locationEl) locationEl.placeholder = tMeta.locationPlaceholder;
-    if (startLabelEl) startLabelEl.textContent = tMeta.startLabel;
-    if (endLabelEl) endLabelEl.textContent = tMeta.endLabel;
+    if (startLabelEl) startLabelEl.textContent = tMeta.startLabel || 'Start';
+    if (endLabelEl) endLabelEl.textContent = tMeta.endLabel || 'End';
     if (codeEl) codeEl.placeholder = tMeta.codePlaceholder;
     if (linkLabelEl) linkLabelEl.placeholder = tMeta.linkLabelPlaceholder;
     if (notesEl) notesEl.placeholder = tMeta.notePlaceholder;
 
     document.querySelectorAll('[data-res-type]').forEach((btn) => {
       const k = btn.dataset.resType;
-      const m = RESERVATION_TYPE_META[k];
+      const m = allCats[k] || getCategoryMeta(k);
       const active = k === selectedType;
       btn.className = `flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
         active
@@ -1363,8 +1484,12 @@ export function openReservationModal(reservationId = null, preselectedType = nul
     });
   });
 
+  document.getElementById('rQuickNewCatBtn')?.addEventListener('click', () => {
+    plannerHooks.openCustomCategoriesModal({ type: 'booki', reservationId });
+  });
+
   startDateEl?.addEventListener('change', () => {
-    if (endDateEl && startDateEl.value && !endDateEl.value && ['restaurant', 'ticket', 'flight'].includes(selectedType)) {
+    if (endDateEl && startDateEl.value && !endDateEl.value && ['food', 'ticket', 'flight', 'highlight'].includes(selectedType)) {
       endDateEl.value = startDateEl.value;
     }
     syncDateTimePreviews();
@@ -1387,7 +1512,7 @@ export function openReservationModal(reservationId = null, preselectedType = nul
 
   titleEl?.addEventListener('input', () => {
     if (previewTitleEl) {
-      const tMeta = RESERVATION_TYPE_META[selectedType] || RESERVATION_TYPE_META.hotel;
+      const tMeta = allCats[selectedType] || getCategoryMeta('hotel');
       previewTitleEl.textContent = titleEl.value.trim() || `New ${tMeta.label}`;
     }
   });
@@ -1408,8 +1533,13 @@ export function cycleReservationStatus(reservationId) {
 
   target.status = nextStatus;
   renderReservations();
+  plannerHooks.syncBudgetFromSources();
   scheduleCloudSave();
-  showToast(`"${target.title}" marked ${nextMeta.label}`);
+  showToast(
+    target.syncToBudget && nextStatus === 'cancelled'
+      ? `"${target.title}" cancelled (excluded from Budget)`
+      : `"${target.title}" marked ${nextMeta.label}`
+  );
 }
 
 let reservationMoveTimer = null;
@@ -1453,11 +1583,14 @@ export function deleteReservation(reservationId) {
   openConfirmDeleteModal({
     title: 'Delete Reservation',
     itemName: target.title,
-    detail: 'Do you want to remove this booking and its confirmation details from Booki?',
+    detail: target.syncToBudget
+      ? 'This will remove this booking from Booki and automatically remove its synced row from Budget Estimator.'
+      : 'Do you want to remove this booking and its confirmation details from Booki?',
     confirmLabel: 'Yes, Remove Booking',
     onConfirm: () => {
       state.reservations = (state.reservations || []).filter((r) => r.id !== target.id);
       renderReservations();
+      plannerHooks.syncBudgetFromSources();
       scheduleCloudSave();
       showToast('Booking removed');
     }

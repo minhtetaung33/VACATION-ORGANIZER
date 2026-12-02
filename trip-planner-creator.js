@@ -4,9 +4,11 @@ import {
   CUSTOM_CATEGORY_ICON_OPTIONS,
   CUSTOM_CATEGORY_ANIM_OPTIONS,
   appStore,
+  plannerHooks,
   uid,
   esc,
   normalizeLocationCoords,
+  resolveCategoryKey,
   getAllCategories,
   getCategoryMeta,
   showToast,
@@ -37,8 +39,16 @@ import {
 } from './trip-spotlight.js';
 
 import {
-  getItemFinalCost
+  formatMoney,
+  getBudgetAnalytics,
+  getSupportedCurrencyOptionsHtml,
+  openBudgetModal,
+  refreshExchangeRates
 } from './trip-budget-estimator.js';
+
+import {
+  openReservationModal
+} from './trip-booki.js';
 
 import {
   DURATION_OPTIONS,
@@ -156,7 +166,7 @@ export function openHeroModal(mode = 'edit') {
                 <input
                   id="hLoc"
                   autocomplete="off"
-                  placeholder="e.g. San Diego, CA · Big Bear, CA · Paris, France"
+                  placeholder="e.g. San Diego, CA · Tokyo, Japan · Paris, France"
                   class="${inp} border-sky-400/30 flex-1 min-w-0"
                   value="${esc(defaults.startLocation)}"
                 />
@@ -257,17 +267,15 @@ export function openHeroModal(mode = 'edit') {
 }
 
 /**
- * Previous & Saved Trips Switcher Modal
+ * Previous & Saved Trips Switcher Modal (Multi-Currency & Traveler Aware)
  */
 export function openTripsModal() {
   const tripCardsHtml = appStore.trips.map((trip, idx) => {
     const isActive = trip.id === appStore.activeTripId;
-    const budgetItems = trip.budget?.items || [];
-    const estSum = budgetItems.reduce((acc, i) => acc + (Number(i.estimated) || 0), 0);
-    const hasAnyFinal = budgetItems.some((i) => getItemFinalCost(i) !== null);
-    const finSum = budgetItems.reduce((acc, i) => acc + (getItemFinalCost(i) || 0), 0);
-    const estFmt = `$${estSum.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
-    const finFmt = `$${finSum.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+    const stats = getBudgetAnalytics(trip);
+    const estFmt = formatMoney(stats.estTotalHome, stats.homeCur, { compact: true });
+    const finFmt = formatMoney(stats.finTotalHome, stats.homeCur, { compact: true });
+    const hasAnyFinal = stats.itemsWithFinalCount > 0;
     const dayCount = trip.days?.length || 0;
     const firstLoc = trip.days?.[0]?.location || 'Custom Trip';
 
@@ -293,6 +301,7 @@ export function openTripsModal() {
               <span class="px-2 py-0.5 rounded-lg bg-black/30 border border-white/10">${dayCount} ${dayCount === 1 ? 'Day' : 'Days'}</span>
               <span class="px-2 py-0.5 rounded-lg bg-black/30 border border-white/10 text-orange-200 tabular-nums">${esc(estFmt)} est.</span>
               <span class="px-2 py-0.5 rounded-lg ${hasAnyFinal ? 'bg-sky-500/15 border border-sky-400/35 text-sky-200 font-semibold' : 'bg-black/30 border border-white/10 text-white/55'} tabular-nums">${esc(finFmt)} final</span>
+              ${stats.tripCur ? `<span class="px-2 py-0.5 rounded-lg bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 text-[10px] font-bold">${esc(stats.homeCur)}→${esc(stats.tripCur)}</span>` : ''}
             </div>
           </div>
 
@@ -412,7 +421,7 @@ export function openDayModal(dayId = null) {
             <input
               id="dLoc"
               autocomplete="off"
-              placeholder="Search city &amp; state/country (e.g. Palm Springs, CA · Paris, France)"
+              placeholder="Search city &amp; state/country (e.g. Palm Springs, CA · Tokyo, Japan)"
               class="${inp} border-sky-400/30 flex-1 min-w-0"
               value="${esc(existing ? existing.location : '')}"
             />
@@ -535,6 +544,8 @@ export function openDayModal(dayId = null) {
           renderForecastStrip();
           renderCarousel();
           renderItinerary();
+          plannerHooks.syncBudgetFromSources({ silent: true });
+          plannerHooks.renderBudget();
           syncLiveWeatherForActiveDay();
           refreshTripTravelRoutes();
           scheduleCloudSave();
@@ -580,16 +591,19 @@ export function openDayModal(dayId = null) {
 }
 
 /**
- * Delete Trip Day Confirmation
+ * Delete Trip Day Confirmation (Automatically cleans up synced Budget rows)
  */
 export function confirmDeleteDay(dayId) {
   const state = appStore.state;
   const day = state.days.find((d) => d.id === dayId);
   if (!day) return;
+  const syncedStopsCount = (day.events || []).filter((e) => e.syncToBudget).length;
   openConfirmDeleteModal({
     title: 'Delete Trip Day',
     itemName: day.title,
-    detail: `This will permanently remove this day and all ${day.events.length} scheduled stops.`,
+    detail: syncedStopsCount > 0
+      ? `This will permanently remove this day, all ${day.events.length} scheduled stops, and ${syncedStopsCount} synced Budget item${syncedStopsCount === 1 ? '' : 's'}.`
+      : `This will permanently remove this day and all ${day.events.length} scheduled stops.`,
     confirmLabel: 'Yes, Delete Day',
     onConfirm: () => {
       state.days = state.days.filter((d) => d.id !== dayId);
@@ -600,6 +614,8 @@ export function confirmDeleteDay(dayId) {
       renderForecastStrip();
       renderCarousel();
       renderItinerary();
+      plannerHooks.syncBudgetFromSources({ silent: true });
+      plannerHooks.renderBudget();
       syncLiveWeatherForActiveDay();
       scheduleCloudSave();
       showToast('Day deleted');
@@ -609,15 +625,21 @@ export function confirmDeleteDay(dayId) {
 
 /**
  * ============================================================================
- * SMART ITINERARY STOP MODAL (Time Slots, 0-Min Milestone, Verified Address)
+ * SMART ITINERARY STOP MODAL (Unified Categories, Verified Address & Budget Sync)
  * ============================================================================
  */
 export function openEventModal(dayId, eventId = null, preselectedCategory = null) {
-  const day = appStore.state.days.find((d) => d.id === dayId);
+  const state = appStore.state;
+  const day = state.days.find((d) => d.id === dayId);
   if (!day) return;
 
   const existing = eventId ? day.events.find((e) => e.id === eventId) : null;
   if (existing) normalizeEventSchedule(existing);
+
+  const budget = state.budget || {};
+  const homeCur = budget.homeCurrency || 'USD';
+  const defaultCur = existing?.costCurrency || budget.tripCurrency || homeCur;
+  const travelers = Array.isArray(budget.travelers) ? budget.travelers : [];
 
   let defaultStart = 9 * 60;
   if (existing) {
@@ -635,7 +657,7 @@ export function openEventModal(dayId, eventId = null, preselectedCategory = null
   const defaultRes = existing?.reservationMinutes ?? null;
   const defaultFixed = Boolean(existing?.isFixed || defaultRes !== null);
   const defaultCompleted = Boolean(existing?.completed);
-  const selectedCat = preselectedCategory || existing?.category || 'explore';
+  const selectedCat = resolveCategoryKey(preselectedCategory || existing?.category || 'explore');
   const defaultTravelMode = existing?.travelMode || 'auto';
 
   let verifiedLocationCoords = existing?.locationCoords
@@ -666,9 +688,16 @@ export function openEventModal(dayId, eventId = null, preselectedCategory = null
     .join('');
 
   const allCategories = getAllCategories();
-  const categoryOptionsHtml = Object.entries(allCategories)
-    .map(([k, v]) => `<option value="${esc(k)}" class="bg-slate-900" ${selectedCat === k ? 'selected' : ''}>${esc(v.label)}${v.isCustom ? ' ★' : ''}</option>`)
+  const categoryOptionsHtml = Object.values(allCategories)
+    .map((v) => `<option value="${esc(v.id)}" class="bg-slate-900" ${selectedCat === v.id ? 'selected' : ''}>${esc(v.label)}${v.isCustom ? ' ★' : ''}</option>`)
     .join('');
+
+  const initAssignee = existing?.assigneeIds?.[0] || '';
+  const initPaidBy = existing?.paidById || '';
+  const travelerSelectOptions = `<option value="" class="bg-slate-900">Split All Travelers</option>` +
+    travelers.map((t) => `<option value="${esc(t.id)}" class="bg-slate-900" ${initAssignee === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
+  const paidBySelectOptions = `<option value="" class="bg-slate-900">Not tracked</option>` +
+    travelers.map((t) => `<option value="${esc(t.id)}" class="bg-slate-900" ${initPaidBy === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
 
   openModal({
     title: existing ? 'Edit Itinerary Stop' : 'Add Itinerary Stop',
@@ -726,11 +755,11 @@ export function openEventModal(dayId, eventId = null, preselectedCategory = null
           </label>
         </div>
 
-        <!-- Category Picker + Quick Custom Category Trigger -->
+        <!-- Unified Shared Category Picker -->
         <div>
           <div class="flex items-center justify-between gap-2 mb-1">
-            <label class="block text-xs font-semibold text-white/65">Activity Category &amp; Live Animation</label>
-            <button id="evQuickNewCatBtn" type="button" class="text-[11px] font-semibold text-sky-300 hover:text-sky-200 transition-colors cursor-pointer">+ Create Custom</button>
+            <label class="block text-xs font-semibold text-white/65">Shared Trip Category &amp; Animation</label>
+            <button id="evQuickNewCatBtn" type="button" class="text-[11px] font-semibold text-sky-300 hover:text-sky-200 transition-colors cursor-pointer">+ Manage Categories</button>
           </div>
           <div class="flex items-center gap-2.5">
             <span id="evCatPreviewBadge" class="cat-icon-badge w-10 h-10 rounded-xl border flex items-center justify-center shrink-0"></span>
@@ -775,6 +804,48 @@ export function openEventModal(dayId, eventId = null, preselectedCategory = null
           </div>
         </div>
 
+        <!-- Optional Cost & Budget Sync Card -->
+        <div class="rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.06] p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input id="evSyncBudget" type="checkbox" ${existing?.syncToBudget ? 'checked' : ''} class="w-4 h-4 rounded accent-emerald-400 cursor-pointer" />
+              <span class="text-xs font-bold text-emerald-200 flex items-center gap-1.5">
+                <span>${ICONS.syncLink}</span>
+                <span>Sync Stop Cost to Budget</span>
+              </span>
+            </label>
+            <span class="text-[10px] text-white/45">Optional</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[10px] font-semibold text-white/60 mb-1">Currency</label>
+              <select id="evCostCurrency" class="${inp} py-2 text-xs">${getSupportedCurrencyOptionsHtml(defaultCur)}</select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-white/60 mb-1">Estimated Cost</label>
+              <input id="evEstCost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" value="${existing?.estimatedCost ?? ''}" class="${inp} py-2 text-xs text-right tabular-nums" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-sky-200/80 mb-1">Final Cost</label>
+              <input id="evFinalCost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="—" value="${existing?.finalCost ?? ''}" class="${inp} py-2 text-xs text-right tabular-nums border-sky-400/25" />
+            </div>
+          </div>
+
+          ${travelers.length > 0 ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-semibold text-white/55 mb-1">For Traveler</label>
+                <select id="evCostAssignee" class="${inp} py-2 text-xs">${travelerSelectOptions}</select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-white/55 mb-1">Paid By</label>
+                <select id="evCostPaidBy" class="${inp} py-2 text-xs">${paidBySelectOptions}</select>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+
         <!-- Activity Details -->
         <div>
           <label class="block text-xs font-semibold text-white/65 mb-1">Activity Details</label>
@@ -808,6 +879,15 @@ export function openEventModal(dayId, eventId = null, preselectedCategory = null
           const text = document.getElementById('evText').value.trim();
           const completed = existing ? Boolean(document.getElementById('evCompletedToggle')?.checked) : false;
 
+          const syncToBudget = Boolean(document.getElementById('evSyncBudget')?.checked);
+          const costCurrency = document.getElementById('evCostCurrency')?.value || homeCur;
+          const estRaw = document.getElementById('evEstCost')?.value.trim() || '';
+          const finRaw = document.getElementById('evFinalCost')?.value.trim() || '';
+          const estimatedCost = estRaw !== '' ? Math.max(0, Number(estRaw) || 0) : null;
+          const finalCost = finRaw !== '' ? Math.max(0, Number(finRaw) || 0) : null;
+          const assigneeVal = document.getElementById('evCostAssignee')?.value || '';
+          const paidById = document.getElementById('evCostPaidBy')?.value || '';
+
           if (!text) return showToast('Please enter activity details', 'error');
 
           const finalCoords = location ? verifiedLocationCoords : null;
@@ -827,6 +907,12 @@ export function openEventModal(dayId, eventId = null, preselectedCategory = null
             existing.travelMode = travelMode;
             existing.text = text;
             existing.completed = completed;
+            existing.syncToBudget = syncToBudget;
+            existing.costCurrency = costCurrency;
+            existing.estimatedCost = estimatedCost;
+            existing.finalCost = finalCost;
+            existing.assigneeIds = assigneeVal ? [assigneeVal] : [];
+            existing.paidById = paidById;
           } else {
             targetId = uid('ev');
             day.events.push({
@@ -841,7 +927,13 @@ export function openEventModal(dayId, eventId = null, preselectedCategory = null
               location,
               locationCoords: finalCoords,
               travelMode,
-              text
+              text,
+              syncToBudget,
+              costCurrency,
+              estimatedCost,
+              finalCost,
+              assigneeIds: assigneeVal ? [assigneeVal] : [],
+              paidById
             });
           }
 
@@ -855,13 +947,14 @@ export function openEventModal(dayId, eventId = null, preselectedCategory = null
           closeModal();
           renderCarousel();
           renderItinerary();
+          plannerHooks.syncBudgetFromSources();
           refreshTripTravelRoutes();
           scheduleCloudSave();
 
           if (shiftedCount > 0) {
             showToast(`${existing ? 'Stop updated' : 'Stop added'} · ${shiftedCount} flexible stop${shiftedCount === 1 ? '' : 's'} auto-adjusted`);
           } else {
-            showToast(existing ? 'Stop updated' : 'Stop added');
+            showToast(syncToBudget ? `${existing ? 'Stop' : 'Stop added'} & synced to Budget` : (existing ? 'Stop updated' : 'Stop added'));
           }
         }
       }
@@ -883,6 +976,23 @@ export function openEventModal(dayId, eventId = null, preselectedCategory = null
   const verifyBtn = document.getElementById('evVerifyLocBtn');
   const suggestionsBox = document.getElementById('evLocationSuggestions');
   const statusEl = document.getElementById('evLocVerifyStatus');
+
+  const evSyncChk = document.getElementById('evSyncBudget');
+  const evEstInp = document.getElementById('evEstCost');
+  const evFinInp = document.getElementById('evFinalCost');
+  let userTouchedEvSync = Boolean(existing);
+
+  evSyncChk?.addEventListener('change', () => {
+    userTouchedEvSync = true;
+  });
+  const autoCheckEvSync = () => {
+    if (userTouchedEvSync || !evSyncChk) return;
+    if ((evEstInp?.value.trim() !== '') || (evFinInp?.value.trim() !== '')) {
+      evSyncChk.checked = true;
+    }
+  };
+  evEstInp?.addEventListener('input', autoCheckEvSync);
+  evFinInp?.addEventListener('input', autoCheckEvSync);
 
   let suggestTimer = null;
   let suggestReqId = 0;
@@ -1048,7 +1158,7 @@ export function openEventModal(dayId, eventId = null, preselectedCategory = null
   catSel?.addEventListener('change', refreshModalPreview);
 
   document.getElementById('evQuickNewCatBtn')?.addEventListener('click', () => {
-    openCustomCategoriesModal({ dayId, eventId });
+    openCustomCategoriesModal({ type: 'event', dayId, eventId });
   });
 
   refreshModalPreview();
@@ -1056,13 +1166,19 @@ export function openEventModal(dayId, eventId = null, preselectedCategory = null
 
 /**
  * ============================================================================
- * CUSTOM ACTIVITY CATEGORIES CREATOR & MANAGER MODAL
+ * SHARED TRIP CATEGORIES MANAGER MODAL
+ * (Custom categories created here sync across Day Schedule, Booki & Budget!)
  * ============================================================================
  */
-export function openCustomCategoriesModal(returnToEventContext = null) {
+export function openCustomCategoriesModal(returnContext = null) {
   if (!Array.isArray(appStore.state.customCategories)) {
     appStore.state.customCategories = [];
   }
+
+  // Support both { type: 'event'|'booki'|'budget', ... } and legacy { dayId, eventId }
+  const ctx = returnContext
+    ? (returnContext.type ? returnContext : { type: 'event', ...returnContext })
+    : null;
 
   let selectedIcon = 'camera';
   let selectedTheme = 'rose';
@@ -1070,10 +1186,29 @@ export function openCustomCategoriesModal(returnToEventContext = null) {
 
   const inp = 'w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:outline-none focus:ring-2 focus:ring-sky-400/40';
 
+  const returnBackToCaller = (newCategoryId = null) => {
+    if (!ctx) return;
+    if (ctx.type === 'event') {
+      openEventModal(ctx.dayId, ctx.eventId, newCategoryId);
+    } else if (ctx.type === 'booki') {
+      openReservationModal(ctx.reservationId || null, newCategoryId);
+    } else if (ctx.type === 'budget') {
+      openBudgetModal(ctx.itemId || null);
+    }
+  };
+
+  const backLabel = ctx?.type === 'event'
+    ? 'Back to Stop'
+    : ctx?.type === 'booki'
+      ? 'Back to Booking'
+      : ctx?.type === 'budget'
+        ? 'Back to Expense'
+        : 'Done';
+
   const renderModalContent = () => {
     const customs = appStore.state.customCategories || [];
     const existingHtml = customs.length === 0
-      ? `<div class="rounded-2xl border border-dashed border-white/12 bg-black/25 p-3.5 text-center text-xs text-white/45">No custom categories yet — build your first animated category below!</div>`
+      ? `<div class="rounded-2xl border border-dashed border-white/12 bg-black/25 p-3.5 text-center text-xs text-white/45">No custom categories yet — build your first shared category below!</div>`
       : customs.map((cat) => {
           const theme = CUSTOM_CATEGORY_THEMES[cat.theme] || CUSTOM_CATEGORY_THEMES.cyan;
           return `
@@ -1084,7 +1219,7 @@ export function openCustomCategoriesModal(returnToEventContext = null) {
                 </span>
                 <div class="min-w-0">
                   <div class="text-xs sm:text-sm font-semibold text-white truncate">${esc(cat.label)}</div>
-                  <div class="text-[10px] text-white/45">${esc(theme.label)}</div>
+                  <div class="text-[10px] text-white/45">${esc(theme.label)} · Shared in Schedule, Booki &amp; Budget</div>
                 </div>
               </div>
               <button type="button" data-del-custom-cat="${esc(cat.id)}" title="Delete Category" class="p-1.5 rounded-lg text-white/45 hover:text-rose-300 hover:bg-rose-500/20 cursor-pointer shrink-0">
@@ -1116,24 +1251,24 @@ export function openCustomCategoriesModal(returnToEventContext = null) {
       .join('');
 
     openModal({
-      title: 'Custom Activity Categories',
+      title: 'Shared Trip Categories',
       bodyHtml: `
         <div class="space-y-4">
-          <div class="rounded-2xl bg-black/35 border border-white/15 p-3.5 flex items-center gap-3.5">
+          <div class="rounded-2xl bg-gradient-to-r from-orange-500/12 via-sky-500/12 to-indigo-500/12 border border-white/15 p-3.5 flex items-center gap-3.5">
             <span id="customCatLiveIcon" class="cat-icon-badge ${selectedAnim} w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${(CUSTOM_CATEGORY_THEMES[selectedTheme] || CUSTOM_CATEGORY_THEMES.rose).color}">
               ${ICONS[selectedIcon]}
             </span>
             <div class="min-w-0 flex-1">
-              <div class="text-[10px] font-bold uppercase tracking-widest text-sky-300">Live Category Preview</div>
+              <div class="text-[10px] font-bold uppercase tracking-widest text-sky-300">Unified Category Preview</div>
               <div id="customCatLiveName" class="text-sm font-bold text-white truncate mt-0.5">Coffee &amp; Bakery</div>
-              <div class="text-[11px] text-white/50">Shows live animation right inside your timeline</div>
+              <div class="text-[11px] text-white/55">Automatically appears in <strong>Day Schedule</strong>, <strong>Booki</strong> &amp; <strong>Budget Estimator</strong></div>
             </div>
           </div>
 
           <div class="space-y-3">
             <div>
               <label class="block text-xs font-semibold text-white/65 mb-1">Category Name</label>
-              <input id="newCatName" placeholder="e.g. Coffee Stop, Photo Spot, Beach Time, Kids Play" class="${inp}" />
+              <input id="newCatName" placeholder="e.g. Coffee Stop, Ski Rentals, Spa Day, Kids Play" class="${inp}" />
             </div>
 
             <div>
@@ -1153,23 +1288,21 @@ export function openCustomCategoriesModal(returnToEventContext = null) {
           </div>
 
           <div class="pt-2 border-t border-white/10 space-y-2">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-white/50">Your Saved Custom Categories (${customs.length})</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-white/50">Your Shared Custom Categories (${customs.length})</div>
             <div class="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">${existingHtml}</div>
           </div>
         </div>
       `,
       footerButtons: [
         {
-          label: returnToEventContext ? 'Back to Stop' : 'Done',
+          label: backLabel,
           onClick: () => {
             closeModal();
-            if (returnToEventContext) {
-              openEventModal(returnToEventContext.dayId, returnToEventContext.eventId);
-            }
+            if (ctx) returnBackToCaller(null);
           }
         },
         {
-          label: '+ Create Category',
+          label: '+ Create Shared Category',
           variant: 'primary',
           onClick: () => {
             const label = document.getElementById('newCatName').value.trim();
@@ -1184,10 +1317,12 @@ export function openCustomCategoriesModal(returnToEventContext = null) {
             });
             scheduleCloudSave();
             renderItinerary();
-            showToast(`Created "${label}" category!`);
-            if (returnToEventContext) {
+            plannerHooks.renderReservations();
+            plannerHooks.renderBudget();
+            showToast(`Created "${label}" across Schedule, Booki & Budget!`);
+            if (ctx) {
               closeModal();
-              openEventModal(returnToEventContext.dayId, returnToEventContext.eventId, newId);
+              returnBackToCaller(newId);
             } else {
               renderModalContent();
             }
@@ -1248,14 +1383,28 @@ export function openCustomCategoriesModal(returnToEventContext = null) {
       btn.addEventListener('click', () => {
         const delId = btn.dataset.delCustomCat;
         appStore.state.customCategories = appStore.state.customCategories.filter((c) => c.id !== delId);
+
         appStore.state.days.forEach((d) => {
           (d.events || []).forEach((ev) => {
             if (ev.category === delId) ev.category = 'stop';
           });
         });
+        (appStore.state.reservations || []).forEach((res) => {
+          if (res.type === delId) res.type = 'stop';
+        });
+        (appStore.state.budget?.items || []).forEach((item) => {
+          if (item.category === delId) item.category = 'stop';
+        });
+        if (appStore.vaultTypeFilter === delId) {
+          appStore.vaultTypeFilter = 'all';
+        }
+
+        plannerHooks.syncBudgetFromSources({ silent: true });
         scheduleCloudSave();
         renderItinerary();
-        showToast('Custom category removed');
+        plannerHooks.renderReservations();
+        plannerHooks.renderBudget();
+        showToast('Shared custom category removed');
         renderModalContent();
       });
     });
@@ -1341,6 +1490,7 @@ export function openCopyToDayModal(sourceDayId, eventId) {
             closeModal();
             renderCarousel();
             renderItinerary();
+            plannerHooks.syncBudgetFromSources();
             refreshTripTravelRoutes();
             scheduleCloudSave();
             showToast(`Copied to ${targetDay.shortDay} · ${targetDay.shortDate || targetDay.location}`);
@@ -1377,11 +1527,14 @@ export function deleteEvent(dayId, eventId) {
   openConfirmDeleteModal({
     title: 'Delete Itinerary Stop',
     itemName: `${ev.time} · ${ev.text}`,
-    detail: 'Do you want to remove this stop from the schedule?',
+    detail: ev.syncToBudget
+      ? 'This will remove this stop from the schedule and automatically remove its synced row from Budget Estimator.'
+      : 'Do you want to remove this stop from the schedule?',
     onConfirm: () => {
       day.events = day.events.filter((e) => e.id !== eventId);
       renderCarousel();
       renderItinerary();
+      plannerHooks.syncBudgetFromSources();
       refreshTripTravelRoutes();
       scheduleCloudSave();
       showToast('Stop removed');
@@ -1408,6 +1561,7 @@ export function handleDragReorderEvent(dayId, eventId, targetIndex) {
   const changedIds = getChangedEventIds(day, snapshot, [eventId]);
   markShiftedEvents(changedIds);
   renderItinerary();
+  plannerHooks.syncBudgetFromSources();
   refreshTripTravelRoutes();
   scheduleCloudSave();
 
@@ -1428,6 +1582,7 @@ export function handleDragMoveToTimeSlot(dayId, eventId, newStartMinutes) {
   const changedIds = getChangedEventIds(day, snapshot, [eventId]);
   markShiftedEvents(changedIds);
   renderItinerary();
+  plannerHooks.syncBudgetFromSources();
   refreshTripTravelRoutes();
   scheduleCloudSave();
 
@@ -1453,6 +1608,7 @@ export function handleDragMoveAcrossDays(sourceDayId, targetDayId, eventId, targ
   renderCarousel();
   renderForecastStrip();
   renderItinerary();
+  plannerHooks.syncBudgetFromSources();
   refreshTripTravelRoutes();
   scheduleCloudSave();
 
@@ -1470,6 +1626,7 @@ export function duplicateEvent(dayId, eventId) {
   markShiftedEvents(changedIds);
   renderCarousel();
   renderItinerary();
+  plannerHooks.syncBudgetFromSources();
   refreshTripTravelRoutes();
   scheduleCloudSave();
 
@@ -1570,12 +1727,16 @@ export function confirmResetPlanner() {
       appStore.showAllDays = false;
       appStore.vaultTypeFilter = 'all';
       appStore.vaultStatusFilter = 'all';
+      appStore.budgetActiveTab = 'expenses';
+      appStore.budgetSourceFilter = 'all';
+      appStore.expandedBudgetIds.clear();
       const track = document.getElementById('carouselTrack');
       if (track) track.dataset.dayIds = '';
       updateBackdropForDay(appStore.state.days[0]);
       renderAll();
       prefetchAllDaysWeather();
       prefetchAllCardPhotos();
+      refreshExchangeRates();
       refreshTripTravelRoutes();
       scheduleCloudSave();
       showToast('Current trip reset to default');

@@ -33,6 +33,8 @@ import {
   normalizeTripBookiAndNotes,
   setBookiPanelExpanded,
   setNotesPanelExpanded,
+  scrollToReservationCard,
+  renderReservations,
   openReservationModal,
   initRichNotesEditor,
   extractPlainTextFromRichHtml
@@ -44,7 +46,14 @@ import {
 } from './trip-checklist.js';
 
 import {
-  openBudgetModal
+  normalizeBudgetState,
+  refreshExchangeRates,
+  syncBudgetFromSources,
+  scrollToBudgetRow,
+  renderBudget,
+  openBudgetModal,
+  openTravelerModal,
+  openCurrencySettingsModal
 } from './trip-budget-estimator.js';
 
 import {
@@ -87,14 +96,23 @@ import {
 registerPlannerHooks({
   renderAll,
   renderItinerary,
+  renderBudget,
+  renderReservations,
   updateBackdropForDay,
   syncLiveWeatherForActiveDay,
   prefetchAllDaysWeather,
   prefetchAllCardPhotos,
   checkAndCelebrateVacation,
+  refreshExchangeRates,
+  syncBudgetFromSources,
+  scrollToTimelineEvent,
+  scrollToReservationCard,
+  scrollToBudgetRow,
+  openCustomCategoriesModal,
   getReadinessStats,
   normalizeReservationItem,
-  normalizeTripBookiAndNotes
+  normalizeTripBookiAndNotes,
+  normalizeBudgetState
 });
 
 registerWeatherHooks({
@@ -215,7 +233,12 @@ function bindGlobalEvents() {
     setNotesPanelExpanded(!appStore.notesPanelExpanded);
   });
 
+  // Budget Financial Command Center Controls
+  document.getElementById('budgetCurrencyPillBtn')?.addEventListener('click', openCurrencySettingsModal);
+  document.getElementById('budgetCategoriesBtn')?.addEventListener('click', () => openCustomCategoriesModal(null));
+  document.getElementById('budgetAddTravelerBtn')?.addEventListener('click', () => openTravelerModal(null, 'adult'));
   document.getElementById('addBudgetRowBtn')?.addEventListener('click', () => openBudgetModal(null));
+
   document.getElementById('addChecklistCategoryBtn')?.addEventListener('click', () => openChecklistCategoryModal(null));
 
   document.getElementById('toggleWeatherForecastBtn')?.addEventListener('click', () => {
@@ -335,10 +358,12 @@ updateClock();
 setInterval(updateClock, 1000);
 bindGlobalEvents();
 initRichNotesEditor();
+syncBudgetFromSources({ silent: true });
 updateBackdropForDay(appStore.state.days[appStore.activeCarouselIndex] || appStore.state.days[0]);
 renderAll();
 checkAndCelebrateVacation();
 prefetchAllDaysWeather();
+refreshExchangeRates();
 setInterval(refreshWeatherDayNightAuto, 60 * 1000);
 setInterval(syncLiveWeatherForActiveDay, 20 * 60 * 1000);
 prefetchAllCardPhotos();

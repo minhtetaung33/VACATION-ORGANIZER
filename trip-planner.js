@@ -6,7 +6,7 @@ import {
 } from './trip-timeline-engine.js';
 
 /**
- * Crisp Inline SVG Icon Library (Including Cute Booki Mascot, Visibility & Rich-Text Icons)
+ * Crisp Inline SVG Icon Library (Shared Across Timeline, Booki, Budget, Checklist & Mapify)
  */
 export const ICONS = {
   booki: `<svg viewBox="0 0 32 32" fill="none" class="w-6 h-6">
@@ -95,99 +95,302 @@ export const ICONS = {
   heart: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`,
   star: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
   umbrella: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M22 12a10.06 10.06 1 0 0-20 0Z"/><path d="M12 12v8a2 2 0 0 0 4 0"/><path d="M12 2v1"/></svg>`,
-  gift: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>`
+  gift: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>`,
+
+  // Budget Command Center, Travelers, FX & Sync Icons
+  users: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+  userPlus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>`,
+  currency: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><circle cx="12" cy="12" r="9"/><path d="M14.8 9A2 2 0 0 0 13 8h-2a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-2a2 2 0 0 1-1.8-1"/><path d="M12 6v2"/><path d="M12 16v2"/></svg>`,
+  arrowLeftRight: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>`,
+  calculator: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="16" y1="14" x2="16" y2="18"/><path d="M8 10h.01"/><path d="M12 10h.01"/><path d="M16 10h.01"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/></svg>`,
+  shieldCheck: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`,
+  refresh: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>`,
+  syncLink: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`
 };
 
 /**
- * Timeline Activity Categories & Custom Category Presets
+ * ============================================================================
+ * UNIFIED SHARED CATEGORY SYSTEM (Day Schedule · Booki · Budget Estimator · Mapify)
+ * ============================================================================
+ * Creating a custom category anywhere immediately shares it across all modules.
  */
-export const CATEGORY_META = {
-  drive: {
-    label: 'Drive / Transit',
-    icon: 'drive',
-    color: 'bg-sky-500/15 border-sky-400/35 text-sky-300',
-    ambient: 'bg-gradient-to-r from-sky-400/80 via-cyan-300/60 to-transparent',
-    anim: 'cat-anim-glide',
-    rgb: [56, 189, 248]
-  },
+export const UNIFIED_CATEGORIES = {
   hotel: {
-    label: 'Hotel / Rest',
+    id: 'hotel',
+    label: 'Hotels & Stays',
+    shortLabel: 'Hotels',
+    defaultName: 'Hotels & Lodging',
+    placeholder: 'e.g. Riverside Hotel, Palm Desert Resort',
     icon: 'hotel',
     color: 'bg-indigo-500/15 border-indigo-400/35 text-indigo-300',
+    style: 'bg-gradient-to-br from-indigo-500/25 to-blue-500/20 border-indigo-400/40 text-indigo-300 shadow-indigo-500/15',
+    accent: 'bg-gradient-to-r from-indigo-400 via-sky-400 to-transparent',
     ambient: 'bg-gradient-to-r from-indigo-400/80 via-violet-300/60 to-transparent',
     anim: 'cat-anim-float',
-    rgb: [129, 140, 248]
+    rgb: [129, 140, 248],
+    hex: '#818cf8',
+    titlePlaceholder: 'e.g. The Mission Inn Hotel & Spa · Palm Desert Airbnb',
+    providerPlaceholder: 'e.g. Booking.com · Marriott · Airbnb Host',
+    locationPlaceholder: 'e.g. 3649 Mission Inn Ave, Riverside, CA',
+    startLabel: 'Check-In',
+    endLabel: 'Check-Out',
+    linkLabelPlaceholder: 'e.g. Marriott, Airbnb',
+    codePlaceholder: 'e.g. HTL-849201',
+    notePlaceholder: 'e.g. Early check-in requested, door code #4821, parking pass...'
+  },
+  flight: {
+    id: 'flight',
+    label: 'Flights & Airfare',
+    shortLabel: 'Flights',
+    defaultName: 'Flights & Airfare',
+    placeholder: 'e.g. Round-trip tickets, Checked bags',
+    icon: 'plane',
+    color: 'bg-sky-500/15 border-sky-400/35 text-sky-300',
+    style: 'bg-gradient-to-br from-sky-500/25 to-cyan-500/20 border-sky-400/40 text-sky-300 shadow-sky-500/15',
+    accent: 'bg-gradient-to-r from-sky-400 via-cyan-300 to-transparent',
+    ambient: 'bg-gradient-to-r from-sky-400/80 via-cyan-300/60 to-transparent',
+    anim: 'cat-anim-glide',
+    rgb: [56, 189, 248],
+    hex: '#38bdf8',
+    titlePlaceholder: 'e.g. LAX → PSP · Delta DL 1422',
+    providerPlaceholder: 'e.g. Delta Air Lines · Terminal 3 · Seats 12A/12B',
+    locationPlaceholder: 'e.g. Los Angeles (LAX) → Palm Springs (PSP)',
+    startLabel: 'Departure',
+    endLabel: 'Arrival',
+    linkLabelPlaceholder: 'e.g. Delta Check-In',
+    codePlaceholder: 'e.g. PNR-X7K9M2',
+    notePlaceholder: 'e.g. Boarding Group 2, 1 carry-on + stroller gate check...'
+  },
+  drive: {
+    id: 'drive',
+    label: 'Drive / Rental / Transit',
+    shortLabel: 'Transit',
+    defaultName: 'Gas / Parking / Rental',
+    placeholder: 'e.g. Fuel refill, Enterprise SUV, Mission Inn Parking',
+    icon: 'drive',
+    color: 'bg-teal-500/15 border-teal-400/35 text-teal-300',
+    style: 'bg-gradient-to-br from-emerald-500/25 to-teal-500/20 border-emerald-400/40 text-emerald-300 shadow-emerald-500/15',
+    accent: 'bg-gradient-to-r from-emerald-400 via-teal-300 to-transparent',
+    ambient: 'bg-gradient-to-r from-teal-400/80 via-sky-300/60 to-transparent',
+    anim: 'cat-anim-glide',
+    rgb: [45, 212, 191],
+    hex: '#2dd4bf',
+    titlePlaceholder: 'e.g. Midsize SUV · Enterprise · Airport Parking',
+    providerPlaceholder: 'e.g. Enterprise · Hertz · Turo · Train Pass',
+    locationPlaceholder: 'e.g. PSP Airport Rental Center',
+    startLabel: 'Pick-Up / Depart',
+    endLabel: 'Drop-Off / Arrive',
+    linkLabelPlaceholder: 'e.g. Enterprise, Turo',
+    codePlaceholder: 'e.g. CAR-559012',
+    notePlaceholder: 'e.g. Full-to-full fuel policy, car seat requested, Skip the Counter...'
   },
   food: {
-    label: 'Dining / Food',
+    id: 'food',
+    label: 'Food & Dining',
+    shortLabel: 'Dining',
+    defaultName: 'Food & Dining',
+    placeholder: "e.g. Peaks Dinner, Sherman's Deli, Coffee",
     icon: 'food',
     color: 'bg-amber-500/15 border-amber-400/35 text-amber-300',
+    style: 'bg-gradient-to-br from-amber-500/25 to-orange-500/20 border-amber-400/40 text-amber-300 shadow-amber-500/15',
+    accent: 'bg-gradient-to-r from-amber-400 via-orange-400 to-transparent',
     ambient: 'bg-gradient-to-r from-amber-400/85 via-orange-300/60 to-transparent',
     anim: 'cat-anim-steam',
-    rgb: [251, 191, 36]
+    rgb: [251, 191, 36],
+    hex: '#fbbf24',
+    titlePlaceholder: 'e.g. Peaks Restaurant · Sunset Dinner',
+    providerPlaceholder: 'e.g. OpenTable · Party of 3 (2 Adults, 1 Infant)',
+    locationPlaceholder: 'e.g. Mountain Station, Palm Springs, CA',
+    startLabel: 'Reservation',
+    endLabel: 'End Time',
+    linkLabelPlaceholder: 'e.g. Peaks Dining, Menu',
+    codePlaceholder: 'e.g. OT-39284',
+    notePlaceholder: 'e.g. Window table requested, high chair needed, 15-min grace period...'
+  },
+  ticket: {
+    id: 'ticket',
+    label: 'Tickets & Attractions',
+    shortLabel: 'Tickets',
+    defaultName: 'Tickets & Attractions',
+    placeholder: 'e.g. WildLights Bundle, Aerial Tramway, Museum',
+    icon: 'ticket',
+    color: 'bg-rose-500/15 border-rose-400/35 text-rose-300',
+    style: 'bg-gradient-to-br from-rose-500/25 to-fuchsia-500/20 border-rose-400/40 text-rose-300 shadow-rose-500/15',
+    accent: 'bg-gradient-to-r from-rose-400 via-fuchsia-400 to-transparent',
+    ambient: 'bg-gradient-to-r from-rose-400/85 via-fuchsia-300/60 to-transparent',
+    anim: 'cat-anim-sparkle',
+    rgb: [251, 113, 133],
+    hex: '#fb7185',
+    titlePlaceholder: 'e.g. WildLights Day + Night Bundle · Tramway',
+    providerPlaceholder: 'e.g. Official Site · 2 Adults, 1 Infant (Free)',
+    locationPlaceholder: 'e.g. The Living Desert Zoo, Palm Desert, CA',
+    startLabel: 'Start / Entry',
+    endLabel: 'End / Exit',
+    linkLabelPlaceholder: 'e.g. Tram, 123 Farm',
+    codePlaceholder: 'e.g. TKT-904821',
+    notePlaceholder: 'e.g. Mobile QR code saved in Apple Wallet, arrive 15 mins early...'
   },
   highlight: {
+    id: 'highlight',
     label: 'Highlight Event',
+    shortLabel: 'Highlights',
+    defaultName: 'Highlight Events',
+    placeholder: 'e.g. Festival of Lights, Concert, Special Show',
     icon: 'highlight',
     color: 'bg-orange-500/15 border-orange-400/35 text-orange-300',
+    style: 'bg-gradient-to-br from-orange-500/25 to-rose-500/20 border-orange-400/40 text-orange-300 shadow-orange-500/15',
+    accent: 'bg-gradient-to-r from-orange-400 via-rose-400 to-transparent',
     ambient: 'bg-gradient-to-r from-orange-400/90 via-rose-400/60 to-transparent',
     anim: 'cat-anim-sparkle',
-    rgb: [251, 146, 60]
+    rgb: [251, 146, 60],
+    hex: '#fb923c',
+    titlePlaceholder: 'e.g. Mission Inn Festival of Lights · VIP Show',
+    providerPlaceholder: 'e.g. Event Organizer · Front Row',
+    locationPlaceholder: 'e.g. Downtown Event Plaza',
+    startLabel: 'Event Start',
+    endLabel: 'Event End',
+    linkLabelPlaceholder: 'e.g. Event Pass',
+    codePlaceholder: 'e.g. EVT-77412',
+    notePlaceholder: 'e.g. Arrive 20 minutes early for best views...'
   },
   explore: {
-    label: 'Explore / Sightseeing',
+    id: 'explore',
+    label: 'Explore & Sightseeing',
+    shortLabel: 'Explore',
+    defaultName: 'Explore & Sightseeing',
+    placeholder: 'e.g. Botanical Garden, Guided Tour, Park Pass',
     icon: 'explore',
     color: 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300',
+    style: 'bg-gradient-to-br from-emerald-500/25 to-green-500/20 border-emerald-400/40 text-emerald-300 shadow-emerald-500/15',
+    accent: 'bg-gradient-to-r from-emerald-400 via-lime-300 to-transparent',
     ambient: 'bg-gradient-to-r from-emerald-400/85 via-teal-300/60 to-transparent',
     anim: 'cat-anim-compass',
-    rgb: [52, 211, 153]
+    rgb: [52, 211, 153],
+    hex: '#34d399',
+    titlePlaceholder: 'e.g. Moorten Botanical Garden · Guided Walk',
+    providerPlaceholder: 'e.g. National Park Pass · Local Guide',
+    locationPlaceholder: 'e.g. Visitor Center or Trailhead',
+    startLabel: 'Start Time',
+    endLabel: 'End Time',
+    linkLabelPlaceholder: 'e.g. Park Info',
+    codePlaceholder: 'e.g. EXP-20419',
+    notePlaceholder: 'e.g. Bring water, camera, and comfortable shoes...'
+  },
+  shopping: {
+    id: 'shopping',
+    label: 'Shopping & Souvenirs',
+    shortLabel: 'Shopping',
+    defaultName: 'Shopping & Souvenirs',
+    placeholder: 'e.g. Gift shop, Holiday ornaments, Local market',
+    icon: 'bag',
+    color: 'bg-pink-500/15 border-pink-400/35 text-pink-300',
+    style: 'bg-gradient-to-br from-pink-500/25 to-rose-500/20 border-pink-400/40 text-pink-300 shadow-pink-500/15',
+    accent: 'bg-gradient-to-r from-pink-400 via-rose-300 to-transparent',
+    ambient: 'bg-gradient-to-r from-pink-400/85 via-rose-300/60 to-transparent',
+    anim: 'cat-anim-bounce',
+    rgb: [244, 114, 182],
+    hex: '#f472b6',
+    titlePlaceholder: 'e.g. Desert Hills Outlets · Artisan Market',
+    providerPlaceholder: 'e.g. Store / Mall Directory',
+    locationPlaceholder: 'e.g. Downtown Shops',
+    startLabel: 'Visit Time',
+    endLabel: 'End Time',
+    linkLabelPlaceholder: 'e.g. Store Map',
+    codePlaceholder: 'e.g. ORD-51209',
+    notePlaceholder: 'e.g. Souvenirs, gifts, or tax-free shopping receipt...'
   },
   stop: {
-    label: 'General Stop',
+    id: 'stop',
+    label: 'Essentials & General',
+    shortLabel: 'General',
+    defaultName: 'Essentials & Misc',
+    placeholder: 'e.g. Snacks, Travel supplies, Tips, Insurance',
     icon: 'stop',
     color: 'bg-white/10 border-white/25 text-white/85',
+    style: 'bg-gradient-to-br from-slate-500/25 to-sky-500/20 border-white/25 text-slate-200 shadow-slate-500/15',
+    accent: 'bg-gradient-to-r from-slate-300 via-sky-300 to-transparent',
     ambient: 'bg-gradient-to-r from-slate-200/70 via-sky-300/50 to-transparent',
     anim: 'cat-anim-radar',
-    rgb: [203, 213, 225]
+    rgb: [148, 163, 184],
+    hex: '#94a3b8',
+    titlePlaceholder: 'e.g. Travel Insurance · Luggage Storage · General Stop',
+    providerPlaceholder: 'e.g. Provider or Service',
+    locationPlaceholder: 'e.g. Address or Meeting Point',
+    startLabel: 'Start',
+    endLabel: 'End',
+    linkLabelPlaceholder: 'e.g. Details',
+    codePlaceholder: 'e.g. REF-10293',
+    notePlaceholder: 'e.g. Helpful reminders, phone numbers, or backup notes...'
   }
+};
+
+// Keep CATEGORY_META alias exported for backwards compatibility with any modules importing it
+export const CATEGORY_META = UNIFIED_CATEGORIES;
+
+export const CATEGORY_KEY_ALIASES = {
+  flights: 'flight',
+  car: 'drive',
+  transport: 'drive',
+  restaurant: 'food',
+  tickets: 'ticket',
+  other: 'stop',
+  custom: 'stop'
 };
 
 export const CUSTOM_CATEGORY_THEMES = {
   rose: {
     label: 'Rose Glow',
     color: 'bg-rose-500/15 border-rose-400/35 text-rose-300',
+    style: 'bg-gradient-to-br from-rose-500/25 to-pink-500/20 border-rose-400/40 text-rose-200 shadow-rose-500/15',
+    accent: 'bg-gradient-to-r from-rose-400 via-pink-300 to-transparent',
     ambient: 'bg-gradient-to-r from-rose-400/85 via-pink-300/60 to-transparent',
-    rgb: [251, 113, 133]
+    rgb: [251, 113, 133],
+    hex: '#fb7185'
   },
   violet: {
     label: 'Cosmic Violet',
     color: 'bg-violet-500/15 border-violet-400/35 text-violet-300',
+    style: 'bg-gradient-to-br from-violet-500/25 to-fuchsia-500/20 border-violet-400/40 text-violet-200 shadow-violet-500/15',
+    accent: 'bg-gradient-to-r from-violet-400 via-fuchsia-300 to-transparent',
     ambient: 'bg-gradient-to-r from-violet-400/85 via-fuchsia-300/60 to-transparent',
-    rgb: [167, 139, 250]
+    rgb: [167, 139, 250],
+    hex: '#a78bfa'
   },
   cyan: {
     label: 'Ocean Cyan',
     color: 'bg-cyan-500/15 border-cyan-400/35 text-cyan-300',
+    style: 'bg-gradient-to-br from-cyan-500/25 to-sky-500/20 border-cyan-400/40 text-cyan-200 shadow-cyan-500/15',
+    accent: 'bg-gradient-to-r from-cyan-400 via-sky-300 to-transparent',
     ambient: 'bg-gradient-to-r from-cyan-400/85 via-sky-300/60 to-transparent',
-    rgb: [34, 211, 238]
+    rgb: [34, 211, 238],
+    hex: '#22d3ee'
   },
   emerald: {
     label: 'Forest Mint',
     color: 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300',
+    style: 'bg-gradient-to-br from-emerald-500/25 to-lime-500/20 border-emerald-400/40 text-emerald-200 shadow-emerald-500/15',
+    accent: 'bg-gradient-to-r from-emerald-400 via-lime-300 to-transparent',
     ambient: 'bg-gradient-to-r from-emerald-400/85 via-lime-300/60 to-transparent',
-    rgb: [52, 211, 153]
+    rgb: [52, 211, 153],
+    hex: '#34d399'
   },
   amber: {
     label: 'Golden Sun',
     color: 'bg-amber-500/15 border-amber-400/35 text-amber-300',
+    style: 'bg-gradient-to-br from-amber-500/25 to-yellow-500/20 border-amber-400/40 text-amber-200 shadow-amber-500/15',
+    accent: 'bg-gradient-to-r from-amber-400 via-yellow-300 to-transparent',
     ambient: 'bg-gradient-to-r from-amber-400/85 via-yellow-300/60 to-transparent',
-    rgb: [251, 191, 36]
+    rgb: [251, 191, 36],
+    hex: '#fbbf24'
   },
   fuchsia: {
     label: 'Neon Fuchsia',
     color: 'bg-fuchsia-500/15 border-fuchsia-400/35 text-fuchsia-300',
+    style: 'bg-gradient-to-br from-fuchsia-500/25 to-purple-500/20 border-fuchsia-400/40 text-fuchsia-200 shadow-fuchsia-500/15',
+    accent: 'bg-gradient-to-r from-fuchsia-400 via-purple-300 to-transparent',
     ambient: 'bg-gradient-to-r from-fuchsia-400/85 via-purple-300/60 to-transparent',
-    rgb: [232, 121, 249]
+    rgb: [232, 121, 249],
+    hex: '#e879f9'
   }
 };
 
@@ -223,11 +426,19 @@ export const CUSTOM_CATEGORY_ANIM_OPTIONS = [
 export const plannerHooks = {
   renderAll: () => {},
   renderItinerary: () => {},
+  renderBudget: () => {},
+  renderReservations: () => {},
   updateBackdropForDay: () => {},
   syncLiveWeatherForActiveDay: () => {},
   prefetchAllDaysWeather: () => {},
   prefetchAllCardPhotos: () => {},
   checkAndCelebrateVacation: () => {},
+  refreshExchangeRates: () => {},
+  syncBudgetFromSources: () => {},
+  scrollToTimelineEvent: () => {},
+  scrollToReservationCard: () => {},
+  scrollToBudgetRow: () => {},
+  openCustomCategoriesModal: () => {},
   getReadinessStats: () => {
     let total = 0;
     let done = 0;
@@ -244,6 +455,10 @@ export const plannerHooks = {
       : (isDefaultThanksgiving ? base.reservations : []),
     notes: typeof rawTrip?.notes === 'string' ? rawTrip.notes : '',
     notesHtml: typeof rawTrip?.notesHtml === 'string' ? rawTrip.notesHtml : ''
+  }),
+  normalizeBudgetState: (rawBudget, baseBudget) => ({
+    ...baseBudget,
+    ...(rawBudget || {})
   })
 };
 
@@ -252,7 +467,7 @@ export function registerPlannerHooks(overrides = {}) {
 }
 
 /**
- * Shared Utilities: ID Generator, HTML Escaping, Coordinates, Categories & Map Links
+ * Shared Utilities: ID Generator, HTML Escaping, Coordinates, Unified Categories & Map Links
  */
 export function uid(prefix = 'id') {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -276,20 +491,46 @@ export function normalizeLocationCoords(coords) {
   return { lat, lng };
 }
 
+export function resolveCategoryKey(rawKey) {
+  const key = String(rawKey || '').trim();
+  if (!key) return 'stop';
+  if (UNIFIED_CATEGORIES[key]) return key;
+  if (CATEGORY_KEY_ALIASES[key]) return CATEGORY_KEY_ALIASES[key];
+  const customs = Array.isArray(appStore.state?.customCategories) ? appStore.state.customCategories : [];
+  if (customs.some((c) => c?.id === key)) return key;
+  return 'stop';
+}
+
 export function getAllCategories() {
-  const merged = { ...CATEGORY_META };
+  const merged = { ...UNIFIED_CATEGORIES };
   const customs = Array.isArray(appStore.state?.customCategories) ? appStore.state.customCategories : [];
   customs.forEach((cat) => {
     if (!cat?.id) return;
     const theme = CUSTOM_CATEGORY_THEMES[cat.theme] || CUSTOM_CATEGORY_THEMES.cyan;
+    const label = String(cat.label || 'Custom').trim() || 'Custom';
+    const shortLabel = label.length > 14 ? `${label.slice(0, 12).trim()}…` : label;
     merged[cat.id] = {
       id: cat.id,
-      label: cat.label || 'Custom',
+      label,
+      shortLabel,
+      defaultName: label,
+      placeholder: `e.g. ${label} receipt or booking`,
       icon: ICONS[cat.icon] ? cat.icon : 'star',
       color: theme.color,
+      style: theme.style,
+      accent: theme.accent,
       ambient: theme.ambient,
       anim: cat.anim || 'cat-anim-sparkle',
       rgb: theme.rgb,
+      hex: theme.hex,
+      titlePlaceholder: `e.g. ${label} Reservation`,
+      providerPlaceholder: 'e.g. Vendor / Host / Details',
+      locationPlaceholder: 'e.g. Address or Location',
+      startLabel: 'Start',
+      endLabel: 'End',
+      linkLabelPlaceholder: `e.g. ${shortLabel}`,
+      codePlaceholder: 'e.g. CONF-1029',
+      notePlaceholder: `e.g. Notes or details for ${label.toLowerCase()}...`,
       isCustom: true
     };
   });
@@ -297,8 +538,9 @@ export function getAllCategories() {
 }
 
 export function getCategoryMeta(categoryKey) {
+  const resolved = resolveCategoryKey(categoryKey);
   const all = getAllCategories();
-  return all[categoryKey] || CATEGORY_META.stop;
+  return all[resolved] || UNIFIED_CATEGORIES.stop;
 }
 
 export function getStopMapUrl(locationStr) {
@@ -598,14 +840,25 @@ export function createInitialState() {
       }
     ],
     budget: {
+      homeCurrency: 'USD',
+      tripCurrency: '',
+      manualRate: null,
+      foreignFeePct: 0,
+      defaultTaxPct: 0,
+      defaultTipPct: 0,
       adults: 2,
       kids: 0,
       infants: 1,
+      travelers: [
+        { id: 'trv-1', name: 'Traveler 1', group: 'adult', color: 'sky', dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false },
+        { id: 'trv-2', name: 'Traveler 2', group: 'adult', color: 'orange', dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false },
+        { id: 'trv-3', name: 'Baby', group: 'infant', color: 'rose', dietary: '', gearNeeds: 'Car seat · Stroller', loyalty: '', notes: '', docReady: false }
+      ],
       items: [
-        { id: 'cost-1', category: 'hotel', label: 'Hotels (3 nights total)', estimated: 450, final: null, finalEntries: [], note: 'Riverside (1 night) + Palm Desert (2 nights)' },
-        { id: 'cost-2', category: 'food', label: 'Food estimate', estimated: 250, final: null, finalEntries: [], note: 'Dinners, lunches, and snacks' },
-        { id: 'cost-3', category: 'transport', label: 'Gas / parking', estimated: 120, final: null, finalEntries: [], note: 'Fuel and Mission Inn advance parking' },
-        { id: 'cost-4', category: 'tickets', label: 'Tickets / activities', estimated: 100, final: null, finalEntries: [], note: 'Zoo, Tramway, Air Museum, 123 Farm' }
+        { id: 'cost-1', category: 'hotel', label: 'Hotels (3 nights total)', currency: 'USD', estimated: 450, final: null, finalEntries: [], note: 'Riverside (1 night) + Palm Desert (2 nights)' },
+        { id: 'cost-2', category: 'food', label: 'Food estimate', currency: 'USD', estimated: 250, final: null, finalEntries: [], note: 'Dinners, lunches, and snacks' },
+        { id: 'cost-3', category: 'drive', label: 'Gas / parking', currency: 'USD', estimated: 120, final: null, finalEntries: [], note: 'Fuel and Mission Inn advance parking' },
+        { id: 'cost-4', category: 'ticket', label: 'Tickets / activities', currency: 'USD', estimated: 100, final: null, finalEntries: [], note: 'Zoo, Tramway, Air Museum, 123 Farm' }
       ]
     },
     reservations: [
@@ -701,7 +954,7 @@ export function createInitialState() {
       },
       {
         id: 'res-4',
-        type: 'restaurant',
+        type: 'food',
         status: 'pending',
         title: 'Peaks Restaurant · Sunset Dinner',
         provider: 'Mountain Station · Party of 3',
@@ -856,14 +1109,24 @@ export function createNewDefaultTrip({
       }
     ],
     budget: {
+      homeCurrency: 'USD',
+      tripCurrency: '',
+      manualRate: null,
+      foreignFeePct: 0,
+      defaultTaxPct: 0,
+      defaultTipPct: 0,
       adults: 2,
       kids: 0,
       infants: 0,
+      travelers: [
+        { id: uid('trv'), name: 'Traveler 1', group: 'adult', color: 'sky', dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false },
+        { id: uid('trv'), name: 'Traveler 2', group: 'adult', color: 'orange', dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false }
+      ],
       items: [
-        { id: uid('cost'), category: 'hotel', label: 'Hotels / Stays', estimated: 350, final: null, finalEntries: [], note: hotelPlan },
-        { id: uid('cost'), category: 'food', label: 'Food & Dining', estimated: 180, final: null, finalEntries: [], note: 'Meals, coffee, and snacks' },
-        { id: uid('cost'), category: 'transport', label: 'Gas / Transit / Parking', estimated: 80, final: null, finalEntries: [], note: 'Fuel and local parking' },
-        { id: uid('cost'), category: 'tickets', label: 'Activities & Tickets', estimated: 100, final: null, finalEntries: [], note: 'Attractions and tours' }
+        { id: uid('cost'), category: 'hotel', label: 'Hotels / Stays', currency: 'USD', estimated: 350, final: null, finalEntries: [], note: hotelPlan },
+        { id: uid('cost'), category: 'food', label: 'Food & Dining', currency: 'USD', estimated: 180, final: null, finalEntries: [], note: 'Meals, coffee, and snacks' },
+        { id: uid('cost'), category: 'drive', label: 'Gas / Transit / Parking', currency: 'USD', estimated: 80, final: null, finalEntries: [], note: 'Fuel and local parking' },
+        { id: uid('cost'), category: 'ticket', label: 'Activities & Tickets', currency: 'USD', estimated: 100, final: null, finalEntries: [], note: 'Attractions and tours' }
       ]
     },
     reservations: [],
@@ -889,12 +1152,16 @@ export const appStore = {
   bookiPanelExpanded: true,
   notesPanelExpanded: true,
   expandedBudgetIds: new Set(),
+  budgetActiveTab: 'expenses', // 'expenses' | 'travelers' | 'split'
+  budgetSourceFilter: 'all',   // 'all' | 'manual' | 'booki' | 'schedule'
   vaultTypeFilter: 'all',
   vaultStatusFilter: 'all',
   currentBackdropUrl: '',
   justShiftedEventIds: new Set(),
   justCompletedEventId: null,
-  justMovedReservationId: null
+  justMovedReservationId: null,
+  justHighlightedBudgetId: null,
+  justHighlightedResId: null
 };
 
 export function syncActiveTripRef() {
@@ -925,6 +1192,7 @@ export function normalizeTripObject(rawTrip, fallbackIdx = 0) {
   });
 
   const bookiNotes = plannerHooks.normalizeTripBookiAndNotes(rawTrip, isDefaultThanksgiving, base);
+  const normalizedBudget = plannerHooks.normalizeBudgetState(rawTrip?.budget, base.budget);
 
   const merged = {
     ...base,
@@ -935,7 +1203,7 @@ export function normalizeTripObject(rawTrip, fallbackIdx = 0) {
     meta: { ...base.meta, ...(rawTrip?.meta || {}) },
     days: normalizedDays,
     checklists: Array.isArray(rawTrip?.checklists) ? rawTrip.checklists : base.checklists,
-    budget: rawTrip?.budget ? { ...base.budget, ...rawTrip.budget } : base.budget,
+    budget: normalizedBudget,
     reservations: bookiNotes.reservations,
     notes: bookiNotes.notes,
     notesHtml: bookiNotes.notesHtml
@@ -953,6 +1221,7 @@ export function applyParsedPayload(parsed) {
       ? parsed.activeTripId
       : appStore.trips[0].id;
     syncActiveTripRef();
+    plannerHooks.syncBudgetFromSources({ silent: true });
     if (appStore.activeCarouselIndex >= appStore.state.days.length) {
       appStore.activeCarouselIndex = Math.max(0, appStore.state.days.length - 1);
     }
@@ -963,6 +1232,7 @@ export function applyParsedPayload(parsed) {
     appStore.trips = [migrated];
     appStore.activeTripId = migrated.id;
     syncActiveTripRef();
+    plannerHooks.syncBudgetFromSources({ silent: true });
     if (appStore.activeCarouselIndex >= appStore.state.days.length) {
       appStore.activeCarouselIndex = Math.max(0, appStore.state.days.length - 1);
     }
@@ -986,15 +1256,20 @@ export function switchToTrip(tripId, silent = false) {
   appStore.showAllDays = false;
   appStore.vaultTypeFilter = 'all';
   appStore.vaultStatusFilter = 'all';
+  appStore.budgetActiveTab = 'expenses';
+  appStore.budgetSourceFilter = 'all';
+  appStore.expandedBudgetIds.clear();
 
   const track = document.getElementById('carouselTrack');
   if (track) track.dataset.dayIds = '';
 
+  plannerHooks.syncBudgetFromSources({ silent: true });
   plannerHooks.updateBackdropForDay(appStore.state.days[0]);
   plannerHooks.renderAll();
   plannerHooks.syncLiveWeatherForActiveDay();
   plannerHooks.prefetchAllDaysWeather();
   plannerHooks.prefetchAllCardPhotos();
+  plannerHooks.refreshExchangeRates();
   refreshTripTravelRoutes();
   scheduleCloudSave();
   plannerHooks.checkAndCelebrateVacation({ resetTripGuard: true });
@@ -1031,7 +1306,6 @@ let cloudBackupDocRef = null;
 let saveDebounceTimer = null;
 let isApplyingRemote = false;
 
-// Hydration & anti-overwrite state
 let cloudSyncState = 'idle'; // 'idle' | 'loading' | 'ready' | 'error'
 let isBootDefaultState = true;
 let lastSyncedCloudPayload = '';
@@ -1046,16 +1320,26 @@ function isPristineDefaultPayload(payloadStr) {
     if (t?.meta?.title !== 'Welcome to your Thanksgiving Getaway') return false;
     if ((t?.customCategories || []).length > 0) return false;
     if (String(t?.notes || '').trim() || String(t?.notesHtml || '').trim()) return false;
+    if (t?.budget?.tripCurrency || (t?.budget?.homeCurrency && t.budget.homeCurrency !== 'USD')) return false;
+    const defaultNames = new Set(['Traveler 1', 'Traveler 2', 'Baby']);
+    const anyCustomTraveler = (t?.budget?.travelers || []).some(
+      (trv) => !defaultNames.has(trv?.name) || trv?.dietary || trv?.loyalty || trv?.notes || trv?.docReady
+    );
+    if (anyCustomTraveler) return false;
     const anyDone = (t?.checklists || []).some((g) => (g?.items || []).some((i) => i.done));
     if (anyDone) return false;
     const anyFinalBudget = (t?.budget?.items || []).some(
       (i) => (i?.final !== null && i?.final !== undefined && i?.final !== '') || (Array.isArray(i?.finalEntries) && i.finalEntries.length > 0)
     );
     if (anyFinalBudget) return false;
-    const anyConfirmedOrCode = (t?.reservations || []).some(
-      (r) => r?.status !== 'pending' || String(r?.confirmationNumber || '').trim() !== ''
+    const anyConfirmedOrCodeOrCost = (t?.reservations || []).some(
+      (r) => r?.status !== 'pending' || String(r?.confirmationNumber || '').trim() !== '' || r?.syncToBudget || Number(r?.estimatedCost) > 0 || Number(r?.finalCost) > 0
     );
-    if (anyConfirmedOrCode) return false;
+    if (anyConfirmedOrCodeOrCost) return false;
+    const anyEventCost = (t?.days || []).some(
+      (d) => (d?.events || []).some((ev) => ev?.syncToBudget || Number(ev?.estimatedCost) > 0 || Number(ev?.finalCost) > 0)
+    );
+    if (anyEventCost) return false;
     return true;
   } catch (err) {
     return false;
@@ -1101,6 +1385,7 @@ function refreshUiAfterHydration({ celebrate = false } = {}) {
   try {
     const track = document.getElementById('carouselTrack');
     if (track) track.dataset.dayIds = '';
+    plannerHooks.syncBudgetFromSources({ silent: true });
     plannerHooks.renderAll();
     if (appStore.state.days[appStore.activeCarouselIndex]) {
       plannerHooks.updateBackdropForDay(appStore.state.days[appStore.activeCarouselIndex]);
@@ -1108,6 +1393,7 @@ function refreshUiAfterHydration({ celebrate = false } = {}) {
     plannerHooks.syncLiveWeatherForActiveDay();
     plannerHooks.prefetchAllDaysWeather();
     plannerHooks.prefetchAllCardPhotos();
+    plannerHooks.refreshExchangeRates();
     refreshTripTravelRoutes();
     if (celebrate) plannerHooks.checkAndCelebrateVacation();
   } catch (uiErr) {
@@ -1157,7 +1443,7 @@ export function serializeStateForCloud() {
     notesHtml: typeof trip.notesHtml === 'string' ? trip.notesHtml : ''
   }));
   return JSON.stringify({
-    version: 6,
+    version: 7,
     activeTripId: appStore.activeTripId,
     trips: cleanTrips
   });
@@ -1166,7 +1452,6 @@ export function serializeStateForCloud() {
 export async function persistStateNow() {
   if (isApplyingRemote) return;
 
-  // Guard 1: Never overwrite Firestore before initial cloud read succeeds
   if (!db || !cloudDocRef || cloudSyncState !== 'ready') {
     if (cloudSyncState === 'loading') {
       updateSyncStatus('Waiting for cloud load...', 'info');
@@ -1179,13 +1464,11 @@ export async function persistStateNow() {
 
   const nextPayload = serializeStateForCloud();
 
-  // Guard 2: Skip redundant write if nothing actually changed
   if (nextPayload === lastSyncedCloudPayload) {
     updateSyncStatus('Cloud synced', 'saved');
     return;
   }
 
-  // Guard 3: Refuse to accidentally overwrite real saved trips with untouched boot default state
   if (
     isBootDefaultState &&
     lastSyncedCloudPayload &&
@@ -1202,7 +1485,6 @@ export async function persistStateNow() {
     updateSyncStatus('Syncing cloud...', 'saving');
     const nowTs = Date.now();
 
-    // Guard 4: Mirror previous valid cloud snapshot to backup doc before replacing main doc
     if (
       cloudBackupDocRef &&
       lastSyncedCloudPayload &&
@@ -1236,15 +1518,12 @@ export async function persistStateNow() {
 export function scheduleCloudSave() {
   if (isApplyingRemote) return;
 
-  // User triggered an intentional edit
   isBootDefaultState = false;
 
-  // Always update local backup immediately once hydrated
   if (cloudSyncState === 'ready') {
     saveLocalBackup(serializeStateForCloud());
   }
 
-  // Block cloud writes until initial Firestore hydration finishes cleanly
   if (!db || !cloudDocRef || cloudSyncState !== 'ready') {
     if (cloudSyncState === 'loading') {
       updateSyncStatus('Loading cloud first...', 'info');
@@ -1266,7 +1545,7 @@ export async function initCloudSync() {
   cloudSyncState = 'loading';
   updateSyncStatus('Connecting cloud...', 'info');
 
-  // 1. Pre-hydrate UI immediately from localStorage backup (read-only) so saved trips show right away
+  // 1. Pre-hydrate UI immediately from localStorage backup (read-only)
   const localBackup = loadLocalBackup();
   if (localBackup?.payload && !isPristineDefaultPayload(localBackup.payload)) {
     try {
@@ -1300,7 +1579,6 @@ export async function initCloudSync() {
       try {
         parsedRemote = JSON.parse(remotePayload);
       } catch (parseErr) {
-        // Never overwrite corrupted cloud data
         cloudSyncState = 'error';
         updateSyncStatus('Cloud data unreadable · Saves paused', 'error');
         showToast('Cloud data could not be read — saving paused to protect your trips', 'error');
@@ -1329,8 +1607,6 @@ export async function initCloudSync() {
       updateSyncStatus('Cloud synced', 'saved');
       refreshUiAfterHydration({ celebrate: true });
     } else {
-      // Cloud document genuinely does not exist yet — DO NOT auto-overwrite with defaults.
-      // Only save when the user makes an actual change.
       cloudSyncState = 'ready';
       updateSyncStatus(localBackup ? 'Loaded local backup' : 'Cloud ready', 'saved');
     }
@@ -1340,10 +1616,7 @@ export async function initCloudSync() {
       cloudDocRef,
       (snap) => {
         if (snap.metadata?.hasPendingWrites) return;
-        if (!snap.exists() || !snap.data()?.payload) {
-          // Never blindly overwrite Firestore if a snapshot appears empty
-          return;
-        }
+        if (!snap.exists() || !snap.data()?.payload) return;
 
         const incomingPayload = snap.data().payload;
         const incomingUpdatedAt = Number(snap.data()?.updatedAt) || 0;
@@ -1355,7 +1628,6 @@ export async function initCloudSync() {
           return;
         }
 
-        // Ignore stale snapshots older than our last confirmed remote write
         if (incomingUpdatedAt && lastRemoteUpdatedAt && incomingUpdatedAt < lastRemoteUpdatedAt) {
           return;
         }
@@ -1423,6 +1695,10 @@ export function renderStaticIcons() {
   setHtml('modalCloseBtn', ICONS.close);
   setHtml('toggleWeatherChevron', ICONS.chevronDown);
   setHtml('manageCategoriesIcon', ICONS.palette);
+  setHtml('budgetHeaderIcon', ICONS.wallet);
+  setHtml('budgetCategoriesIcon', ICONS.palette);
+  setHtml('budgetAddTravelerIcon', ICONS.userPlus);
+  setHtml('budgetAddCostIcon', ICONS.plus);
 }
 
 export function updateClock() {

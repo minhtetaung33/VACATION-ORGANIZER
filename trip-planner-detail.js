@@ -691,7 +691,7 @@ export function renderAll() {
 
 /**
  * ============================================================================
- * GLASSMORPHISM SPATIAL PDF ENGINE (Multi-Currency, Travelers, Splits & Booki)
+ * GLASSMORPHISM SPATIAL PDF ENGINE (Multi-Currency, Travelers, Address & Splits)
  * ============================================================================
  */
 function loadImageForCanvas(url, timeoutMs = 4500) {
@@ -934,7 +934,6 @@ function pdfSafeMoney(amount, currencyCode = 'USD') {
     minimumFractionDigits: meta.decimals,
     maximumFractionDigits: meta.decimals
   });
-  // Built-in jsPDF Helvetica supports ASCII + £/¥ cleanly; use ISO code for other non-Latin symbols
   if (code === 'USD') return `${sign}$${formatted}`;
   if (code === 'GBP') return `${sign}£${formatted}`;
   if (code === 'JPY') return `${sign}¥${formatted}`;
@@ -1488,8 +1487,8 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
     y += 8;
   }
 
-  // ==================== BUDGET COMPARISON & TRAVELER SPLITS GLASS MODULE ====================
-  onProgress(82, 'Crafting glass budget, traveler splits & checklist...', 3);
+  // ==================== BUDGET COMPARISON GLASS MODULE ====================
+  onProgress(82, 'Crafting glass budget, traveler roster & checklist...', 3);
   const budgetHeaderH = 62;
   ensureSpace(165);
 
@@ -1519,7 +1518,7 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.2);
   doc.setTextColor(56, 189, 248);
-  doc.text(pdfSafeText(`FINANCIAL COMMAND CENTER • ${homeCur}${tripCur ? ` -> ${tripCur}` : ''}`), margin + 18, y + 18);
+  doc.text(pdfSafeText(`BUDGET ESTIMATOR • ${homeCur}${tripCur ? ` -> ${tripCur}` : ''}`), margin + 18, y + 18);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
@@ -1661,12 +1660,27 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
 
   y += 24;
 
-  // ==================== TRAVELERS & PER-PERSON SPLIT CARD ====================
+  // ==================== TRAVELERS, ADDRESSES & EST. SHARES CARD ====================
   if (budgetAnalytics.travelerSplits.length > 0) {
-    const splitCardH = 38 + budgetAnalytics.travelerSplits.length * 16 + (budgetAnalytics.settlements.length * 13);
-    ensureSpace(Math.min(splitCardH + 12, 140));
+    const travelerRows = budgetAnalytics.travelerSplits.map((s) => {
+      const trv = s.traveler;
+      const addrLine = trv.address ? pdfSafeText(`Address: ${trv.address}`) : '';
+      const metaParts = [
+        trv.dietary ? `Dietary: ${trv.dietary}` : '',
+        trv.gearNeeds ? `Needs: ${trv.gearNeeds}` : '',
+        trv.loyalty || '',
+        trv.docReady ? 'ID Ready' : ''
+      ].filter(Boolean);
+      const metaLine = metaParts.length ? pdfSafeText(metaParts.join(' • ')) : '';
+      const rowH = 16 + (addrLine ? 10.5 : 0) + (metaLine ? 10.5 : 0) + (addrLine || metaLine ? 3 : 0);
+      return { s, trv, addrLine, metaLine, rowH };
+    });
 
-    drawGlassCard(doc, margin, y, contentW, splitCardH, 14, {
+    const settlementsH = budgetAnalytics.settlements.length > 0 ? (8 + budgetAnalytics.settlements.length * 13) : 0;
+    const splitCardH = 34 + travelerRows.reduce((acc, r) => acc + r.rowH, 0) + settlementsH;
+    ensureSpace(Math.min(splitCardH + 12, pageH - 110));
+
+    drawGlassCard(doc, margin, y, contentW, Math.min(splitCardH, pageH - y - 44), 14, {
       fillRgb: [16, 19, 28],
       fillAlpha: 0.74,
       tintAlpha: 0.05,
@@ -1676,33 +1690,53 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.2);
     doc.setTextColor(56, 189, 248);
-    doc.text('TRAVELER ROSTER & EXPENSE SPLITS', margin + 18, y + 16);
+    doc.text('TRAVELER ROSTER, ADDRESSES & EST. SHARES', margin + 18, y + 16);
 
     let sy = y + 32;
-    budgetAnalytics.travelerSplits.forEach((s) => {
-      const trv = s.traveler;
-      const extras = [trv.dietary, trv.gearNeeds, trv.docReady ? 'ID Ready' : ''].filter(Boolean).join(' • ');
+    travelerRows.forEach(({ s, trv, addrLine, metaLine, rowH }) => {
+      if (sy + rowH > pageH - 46) {
+        doc.addPage();
+        paintPageBackdrop(false);
+        sy = 68;
+      }
+
+      const customTag = s.customEstShare !== null ? ' (Custom)' : '';
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.4);
+      doc.setFontSize(8.6);
       doc.setTextColor(255, 255, 255);
       doc.text(pdfSafeText(`${trv.name} (${trv.group.toUpperCase()})`), margin + 18, sy);
 
-      if (extras) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(125, 211, 252);
+      doc.text(pdfSafeText(`${pdfSafeMoney(s.totalShare, homeCur)}${customTag}`), margin + contentW - 18, sy, { align: 'right' });
+
+      let lineY = sy + 10.5;
+      if (addrLine) {
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7.4);
+        doc.setFontSize(7.5);
+        doc.setTextColor(203, 213, 225);
+        doc.text(addrLine, margin + 24, lineY, { maxWidth: contentW - 44 });
+        lineY += 10.5;
+      }
+      if (metaLine) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.3);
         doc.setTextColor(148, 163, 184);
-        doc.text(pdfSafeText(extras), margin + 148, sy, { maxWidth: contentW - 265 });
+        doc.text(metaLine, margin + 24, lineY, { maxWidth: contentW - 44 });
       }
 
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.4);
-      doc.setTextColor(125, 211, 252);
-      doc.text(pdfSafeMoney(s.totalShare, homeCur), margin + contentW - 18, sy, { align: 'right' });
-      sy += 16;
+      sy += rowH;
     });
 
     if (budgetAnalytics.settlements.length > 0) {
+      sy += 4;
       budgetAnalytics.settlements.forEach((st) => {
+        if (sy + 14 > pageH - 46) {
+          doc.addPage();
+          paintPageBackdrop(false);
+          sy = 68;
+        }
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.8);
         doc.setTextColor(110, 231, 183);
@@ -1715,7 +1749,7 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
       });
     }
 
-    y += splitCardH + 16;
+    y = sy + 14;
   }
 
   // ==================== READINESS CHECKLIST GLASS MODULE ====================

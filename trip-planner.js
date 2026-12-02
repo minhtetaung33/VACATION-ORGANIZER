@@ -850,9 +850,9 @@ export function createInitialState() {
       kids: 0,
       infants: 1,
       travelers: [
-        { id: 'trv-1', name: 'Traveler 1', group: 'adult', color: 'sky', dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false },
-        { id: 'trv-2', name: 'Traveler 2', group: 'adult', color: 'orange', dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false },
-        { id: 'trv-3', name: 'Baby', group: 'infant', color: 'rose', dietary: '', gearNeeds: 'Car seat · Stroller', loyalty: '', notes: '', docReady: false }
+        { id: 'trv-1', name: 'Traveler 1', group: 'adult', color: 'sky', address: '', estShare: null, dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false },
+        { id: 'trv-2', name: 'Traveler 2', group: 'adult', color: 'orange', address: '', estShare: null, dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false },
+        { id: 'trv-3', name: 'Baby', group: 'infant', color: 'rose', address: '', estShare: null, dietary: '', gearNeeds: 'Car seat · Stroller', loyalty: '', notes: '', docReady: false }
       ],
       items: [
         { id: 'cost-1', category: 'hotel', label: 'Hotels (3 nights total)', currency: 'USD', estimated: 450, final: null, finalEntries: [], note: 'Riverside (1 night) + Palm Desert (2 nights)' },
@@ -1119,8 +1119,8 @@ export function createNewDefaultTrip({
       kids: 0,
       infants: 0,
       travelers: [
-        { id: uid('trv'), name: 'Traveler 1', group: 'adult', color: 'sky', dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false },
-        { id: uid('trv'), name: 'Traveler 2', group: 'adult', color: 'orange', dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false }
+        { id: uid('trv'), name: 'Traveler 1', group: 'adult', color: 'sky', address: '', estShare: null, dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false },
+        { id: uid('trv'), name: 'Traveler 2', group: 'adult', color: 'orange', address: '', estShare: null, dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false }
       ],
       items: [
         { id: uid('cost'), category: 'hotel', label: 'Hotels / Stays', currency: 'USD', estimated: 350, final: null, finalEntries: [], note: hotelPlan },
@@ -1323,7 +1323,14 @@ function isPristineDefaultPayload(payloadStr) {
     if (t?.budget?.tripCurrency || (t?.budget?.homeCurrency && t.budget.homeCurrency !== 'USD')) return false;
     const defaultNames = new Set(['Traveler 1', 'Traveler 2', 'Baby']);
     const anyCustomTraveler = (t?.budget?.travelers || []).some(
-      (trv) => !defaultNames.has(trv?.name) || trv?.dietary || trv?.loyalty || trv?.notes || trv?.docReady
+      (trv) =>
+        !defaultNames.has(trv?.name) ||
+        trv?.address ||
+        (trv?.estShare !== null && trv?.estShare !== undefined && trv?.estShare !== '') ||
+        trv?.dietary ||
+        trv?.loyalty ||
+        trv?.notes ||
+        trv?.docReady
     );
     if (anyCustomTraveler) return false;
     const anyDone = (t?.checklists || []).some((g) => (g?.items || []).some((i) => i.done));

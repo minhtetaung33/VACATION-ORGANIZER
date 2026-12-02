@@ -7,6 +7,8 @@ import {
   resolveCategoryKey,
   getAllCategories,
   getCategoryMeta,
+  getStopMapUrl,
+  getStopLocationLabel,
   showToast,
   openModal,
   closeModal,
@@ -20,26 +22,26 @@ import {
  * ============================================================================
  */
 export const CURRENCY_META = {
-  USD: { code: 'USD', symbol: '$', name: 'US Dollar', decimals: 2, flag: '🇺🇸' },
-  EUR: { code: 'EUR', symbol: '€', name: 'Euro', decimals: 2, flag: '🇪🇺' },
-  GBP: { code: 'GBP', symbol: '£', name: 'British Pound', decimals: 2, flag: '🇬🇧' },
-  JPY: { code: 'JPY', symbol: '¥', name: 'Japanese Yen', decimals: 0, flag: '🇯🇵' },
-  CAD: { code: 'CAD', symbol: 'CA$', name: 'Canadian Dollar', decimals: 2, flag: '🇨🇦' },
-  MXN: { code: 'MXN', symbol: 'MX$', name: 'Mexican Peso', decimals: 2, flag: '🇲🇽' },
-  AUD: { code: 'AUD', symbol: 'A$', name: 'Australian Dollar', decimals: 2, flag: '🇦🇺' },
-  NZD: { code: 'NZD', symbol: 'NZ$', name: 'New Zealand Dollar', decimals: 2, flag: '🇳🇿' },
-  CHF: { code: 'CHF', symbol: 'CHF ', name: 'Swiss Franc', decimals: 2, flag: '🇨🇭' },
-  KRW: { code: 'KRW', symbol: '₩', name: 'South Korean Won', decimals: 0, flag: '🇰🇷' },
-  THB: { code: 'THB', symbol: '฿', name: 'Thai Baht', decimals: 2, flag: '🇹🇭' },
-  SGD: { code: 'SGD', symbol: 'S$', name: 'Singapore Dollar', decimals: 2, flag: '🇸🇬' },
-  HKD: { code: 'HKD', symbol: 'HK$', name: 'Hong Kong Dollar', decimals: 2, flag: '🇭🇰' },
-  TWD: { code: 'TWD', symbol: 'NT$', name: 'Taiwan Dollar', decimals: 0, flag: '🇹🇼' },
-  CNY: { code: 'CNY', symbol: 'CN¥', name: 'Chinese Yuan', decimals: 2, flag: '🇨🇳' },
-  INR: { code: 'INR', symbol: '₹', name: 'Indian Rupee', decimals: 2, flag: '🇮🇳' },
-  PHP: { code: 'PHP', symbol: '₱', name: 'Philippine Peso', decimals: 2, flag: '🇵🇭' },
-  VND: { code: 'VND', symbol: '₫', name: 'Vietnamese Dong', decimals: 0, flag: '🇻🇳' },
-  BRL: { code: 'BRL', symbol: 'R$', name: 'Brazilian Real', decimals: 2, flag: '🇧🇷' },
-  AED: { code: 'AED', symbol: 'AED ', name: 'UAE Dirham', decimals: 2, flag: '🇦🇪' }
+  USD: { code: 'USD', symbol: '$', name: 'US Dollar', decimals: 2 },
+  EUR: { code: 'EUR', symbol: '€', name: 'Euro', decimals: 2 },
+  GBP: { code: 'GBP', symbol: '£', name: 'British Pound', decimals: 2 },
+  JPY: { code: 'JPY', symbol: '¥', name: 'Japanese Yen', decimals: 0 },
+  CAD: { code: 'CAD', symbol: 'CA$', name: 'Canadian Dollar', decimals: 2 },
+  MXN: { code: 'MXN', symbol: 'MX$', name: 'Mexican Peso', decimals: 2 },
+  AUD: { code: 'AUD', symbol: 'A$', name: 'Australian Dollar', decimals: 2 },
+  NZD: { code: 'NZD', symbol: 'NZ$', name: 'New Zealand Dollar', decimals: 2 },
+  CHF: { code: 'CHF', symbol: 'CHF ', name: 'Swiss Franc', decimals: 2 },
+  KRW: { code: 'KRW', symbol: '₩', name: 'South Korean Won', decimals: 0 },
+  THB: { code: 'THB', symbol: '฿', name: 'Thai Baht', decimals: 2 },
+  SGD: { code: 'SGD', symbol: 'S$', name: 'Singapore Dollar', decimals: 2 },
+  HKD: { code: 'HKD', symbol: 'HK$', name: 'Hong Kong Dollar', decimals: 2 },
+  TWD: { code: 'TWD', symbol: 'NT$', name: 'Taiwan Dollar', decimals: 0 },
+  CNY: { code: 'CNY', symbol: 'CN¥', name: 'Chinese Yuan', decimals: 2 },
+  INR: { code: 'INR', symbol: '₹', name: 'Indian Rupee', decimals: 2 },
+  PHP: { code: 'PHP', symbol: '₱', name: 'Philippine Peso', decimals: 2 },
+  VND: { code: 'VND', symbol: '₫', name: 'Vietnamese Dong', decimals: 0 },
+  BRL: { code: 'BRL', symbol: 'R$', name: 'Brazilian Real', decimals: 2 },
+  AED: { code: 'AED', symbol: 'AED ', name: 'UAE Dirham', decimals: 2 }
 };
 
 // Baseline USD rates used only until live FX response returns or while offline
@@ -90,7 +92,7 @@ const FX_CACHE_KEY = 'tripos_fx_cache_v1';
 const FX_CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 
 const fxStore = {
-  cacheByBase: new Map(), // baseCode -> { rates, updatedDate, fetchedAt, source }
+  cacheByBase: new Map(),
   pending: new Map(),
   dismissedSuggestTripId: new Set()
 };
@@ -152,7 +154,7 @@ export function getSupportedCurrencyOptionsHtml(selectedCode = 'USD', { includeN
     html += `<option value="" class="bg-slate-900" ${!selectedCode ? 'selected' : ''}>${esc(includeNoneLabel)}</option>`;
   }
   html += Object.values(CURRENCY_META)
-    .map((c) => `<option value="${c.code}" class="bg-slate-900" ${selectedCode === c.code ? 'selected' : ''}>${c.flag} ${c.code} (${c.symbol.trim()}) — ${c.name}</option>`)
+    .map((c) => `<option value="${c.code}" class="bg-slate-900" ${selectedCode === c.code ? 'selected' : ''}>${c.code} (${c.symbol.trim()}) — ${c.name}</option>`)
     .join('');
   return html;
 }
@@ -346,6 +348,8 @@ function buildDefaultTravelersFromCounts(adults = 2, kids = 0, infants = 0) {
       name: `Adult ${i}`,
       group: 'adult',
       color: palette[colorIdx++ % palette.length],
+      address: '',
+      estShare: null,
       dietary: '',
       gearNeeds: '',
       loyalty: '',
@@ -359,6 +363,8 @@ function buildDefaultTravelersFromCounts(adults = 2, kids = 0, infants = 0) {
       name: `Kid ${i}`,
       group: 'kid',
       color: palette[colorIdx++ % palette.length],
+      address: '',
+      estShare: null,
       dietary: '',
       gearNeeds: '',
       loyalty: '',
@@ -372,6 +378,8 @@ function buildDefaultTravelersFromCounts(adults = 2, kids = 0, infants = 0) {
       name: iCount === 1 ? 'Baby' : `Infant ${i}`,
       group: 'infant',
       color: palette[colorIdx++ % palette.length],
+      address: '',
+      estShare: null,
       dietary: '',
       gearNeeds: 'Car seat · Stroller',
       loyalty: '',
@@ -434,6 +442,10 @@ export function normalizeBudgetState(rawBudget, baseBudget) {
         name: String(t?.name || `Traveler ${idx + 1}`).trim(),
         group: TRAVELER_GROUPS[t?.group] ? t.group : 'adult',
         color: TRAVELER_COLORS[t?.color] ? t.color : Object.keys(TRAVELER_COLORS)[idx % 6],
+        address: String(t?.address || '').trim(),
+        estShare: (t?.estShare !== null && t?.estShare !== '' && t?.estShare !== undefined && Number.isFinite(Number(t.estShare)))
+          ? Math.max(0, Number(t.estShare))
+          : null,
         dietary: String(t?.dietary || '').trim(),
         gearNeeds: String(t?.gearNeeds || '').trim(),
         loyalty: String(t?.loyalty || '').trim(),
@@ -506,7 +518,7 @@ export function normalizeBudgetState(rawBudget, baseBudget) {
 }
 
 /**
- * Raw Final Cost in Item's Native Currency (Kept for backwards-compatible callers)
+ * Raw Final Cost in Item's Native Currency
  */
 export function getItemFinalCost(item, budget = appStore.state?.budget) {
   if (!item) return null;
@@ -602,13 +614,17 @@ export function getBudgetAnalytics(trip = appStore.state) {
   const perDayHome = activeTotal / dayCount;
   const perPersonAvgHome = activeTotal / travelerCount;
 
-  // Per-Traveler Split & Settle-Up Math
+  // Per-Traveler Split & Settle-Up Math (Honors Manual Est. Share When Entered)
   const travelerMap = new Map();
   travelers.forEach((t) => {
     travelerMap.set(t.id, {
       traveler: t,
       directShare: 0,
       sharedPortion: 0,
+      calculatedShare: 0,
+      customEstShare: (t.estShare !== null && t.estShare !== '' && t.estShare !== undefined && Number.isFinite(Number(t.estShare)))
+        ? Math.max(0, Number(t.estShare))
+        : null,
       totalShare: 0,
       totalPaid: 0,
       netBalance: 0,
@@ -635,7 +651,7 @@ export function getBudgetAnalytics(trip = appStore.state) {
       if (!rec) return;
       if (isDirect) rec.directShare += perHead;
       else rec.sharedPortion += perHead;
-      rec.totalShare += perHead;
+      rec.calculatedShare += perHead;
       rec.entryCount += 1;
     });
 
@@ -667,12 +683,16 @@ export function getBudgetAnalytics(trip = appStore.state) {
     }
   });
 
-  const travelerSplits = Array.from(travelerMap.values()).map((r) => ({
-    ...r,
-    netBalance: r.totalPaid - r.totalShare
-  }));
+  const travelerSplits = Array.from(travelerMap.values()).map((r) => {
+    const effectiveShare = r.customEstShare !== null ? r.customEstShare : r.calculatedShare;
+    return {
+      ...r,
+      totalShare: effectiveShare,
+      netBalance: r.totalPaid - effectiveShare
+    };
+  });
 
-  // Greedy Minimal Settle-Up Transfers (Only when at least one payment has a "Paid by")
+  // Greedy Minimal Settle-Up Transfers
   const settlements = [];
   if (trackedPaidTotal > 0.01 && travelerSplits.length > 1) {
     const debtors = travelerSplits
@@ -725,9 +745,6 @@ export function getBudgetAnalytics(trip = appStore.state) {
  * ============================================================================
  * TWO-WAY AUTO-SYNC ENGINE: BOOKI & DAY SCHEDULE → BUDGET ESTIMATOR
  * ============================================================================
- * Keeps synced budget rows automatically aligned when Booki bookings or
- * Day Schedule stops are added, edited, cancelled, or deleted — while
- * preserving any itemized Final Details the user split inside Budget Estimator.
  */
 export function syncBudgetFromSources({ silent = false } = {}) {
   const trip = appStore.state;
@@ -877,7 +894,7 @@ export function syncBudgetFromSources({ silent = false } = {}) {
     });
   });
 
-  // 3. Remove orphaned synced items (deleted or unsynced from source)
+  // 3. Remove orphaned synced items
   const beforeLen = trip.budget.items.length;
   trip.budget.items = trip.budget.items.filter((it) => {
     if (!it.sourceType || it.sourceType === 'manual') return true;
@@ -1044,7 +1061,7 @@ function renderAutoSuggestBanner(budget) {
   banner.innerHTML = `
     <div class="rounded-2xl bg-gradient-to-r from-sky-500/18 via-indigo-500/14 to-orange-500/16 border border-sky-400/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 animate-slideDown">
       <div class="flex items-center gap-2.5 text-xs text-white/90 min-w-0">
-        <span class="text-base shrink-0">${curMeta.flag}</span>
+        <span class="text-sky-300 shrink-0">${ICONS.currency}</span>
         <span>Traveling to <strong class="text-sky-200">${esc(suggestion.label)}</strong>? Enable live <strong class="text-white">${esc(curMeta.code)} (${esc(curMeta.symbol.trim())})</strong> conversion for this trip.</span>
       </div>
       <div class="flex items-center gap-2 shrink-0">
@@ -1076,7 +1093,6 @@ function renderKpiStrip(analytics) {
 
   const budget = appStore.state.budget;
   const { homeCur, tripCur, estTotalHome, finTotalHome, itemsWithFinalCount, perDayHome, perPersonAvgHome, dayCount, travelerCount } = analytics;
-  const homeMeta = getCurrencyMeta(homeCur);
   const tripMeta = tripCur ? getCurrencyMeta(tripCur) : null;
   const fxInfo = tripCur ? getEffectiveExchangeRate(homeCur, tripCur, budget) : null;
 
@@ -1100,7 +1116,7 @@ function renderKpiStrip(analytics) {
     <div class="budget-kpi-card rounded-2xl bg-white/[0.045] hover:bg-white/[0.08] border border-white/10 hover:border-orange-400/35 p-3.5 sm:p-4 transition-all duration-300">
       <div class="flex items-center justify-between gap-2">
         <span class="text-[10px] font-bold uppercase tracking-wider text-orange-300">Estimated Total</span>
-        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/35 border border-white/12 text-white/75">${homeMeta.flag} ${homeCur}</span>
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/35 border border-white/12 text-white/75">${esc(homeCur)}</span>
       </div>
       <div id="kpiEstTotal" class="text-xl sm:text-2xl font-bold text-white tracking-tight tabular-nums mt-1.5">
         ${esc(formatMoney(estTotalHome, homeCur))}
@@ -1160,7 +1176,7 @@ function renderKpiStrip(analytics) {
         <span class="text-sky-300 group-hover/fx:rotate-180 transition-transform duration-500">${ICONS.currency}</span>
       </div>
       <div class="text-base sm:text-lg font-bold text-white tracking-tight mt-1.5 truncate">
-        ${tripMeta ? `${homeMeta.flag} ${homeCur} → ${tripMeta.flag} ${tripCur}` : `${homeMeta.flag} ${homeCur} Only`}
+        ${tripMeta ? `${esc(homeCur)} → ${esc(tripCur)}` : `${esc(homeCur)} Only`}
       </div>
       <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-white/65 tabular-nums">
         <span class="truncate">
@@ -1257,7 +1273,7 @@ function renderBudgetTabChrome(analytics) {
 }
 
 /**
- * TAB 1: EXPENSES (With Unified Categories, Multi-Currency, Two-Way Sync Badges & Fast Per-Person Split Drawer)
+ * TAB 1: EXPENSES
  */
 function renderExpensesTab(analytics) {
   const state = appStore.state;
@@ -1656,7 +1672,6 @@ function renderExpensesTab(analytics) {
     });
   });
 
-  // Bind Quick Split Chips & Currency Symbol Updates inside expanded forms
   rContainer.querySelectorAll('[data-add-entry-form]').forEach((form) => {
     const hiddenAssignee = form.querySelector('input[name="assigneeId"]');
     const curSel = form.querySelector('select[name="currency"]');
@@ -1699,7 +1714,6 @@ function renderExpensesTab(analytics) {
 
       let pickedAssigneeId = hiddenAssignee?.value || '';
 
-      // Smart convenience: if user typed "Aki - Ramen" without tapping a chip, match traveler name automatically
       if (!pickedAssigneeId && rawDetail) {
         const matched = travelers.find((t) => {
           const n = t.name.toLowerCase();
@@ -1788,9 +1802,6 @@ function renderExpensesTab(analytics) {
   });
 }
 
-/**
- * Push edits made inside Budget Estimator back to the linked Booki booking or Day Schedule stop
- */
 function syncBudgetRowBackToSource(row) {
   if (!row || !row.sourceId) return;
   const state = appStore.state;
@@ -1820,16 +1831,17 @@ function syncBudgetRowBackToSource(row) {
 }
 
 /**
- * TAB 2: TRAVELERS (Named Profiles, Age Groups, Dietary/Gear/Loyalty Info & Individual Spend)
+ * TAB 2: TRAVELERS (Named Profiles, Address, Manual Editable Est. Share & Trip Info)
  */
 function renderTravelersTab(analytics) {
   const budget = appStore.state.budget;
+  const homeCur = analytics.homeCur || 'USD';
+  const curSym = getCurrencySymbol(homeCur);
   const summaryEl = document.getElementById('travelersSummaryPills');
   const container = document.getElementById('travelersContainer');
   if (!container) return;
 
   const counts = getTravelerCounts(budget);
-  const splitById = new Map(analytics.travelerSplits.map((s) => [s.traveler.id, s]));
 
   if (summaryEl) {
     summaryEl.innerHTML = `
@@ -1854,7 +1866,7 @@ function renderTravelersTab(analytics) {
   if (travelers.length === 0) {
     container.innerHTML = `
       <div class="col-span-full rounded-2xl border border-dashed border-white/15 bg-black/25 p-7 text-center space-y-2.5">
-        <p class="text-xs sm:text-sm text-white/65">Add each traveler's name, age group, dietary notes, and gear needs so you can split expenses effortlessly.</p>
+        <p class="text-xs sm:text-sm text-white/65">Add each traveler's name, address, age group, dietary notes, and estimated share.</p>
         <button type="button" id="emptyAddTravelerBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-orange-500 to-sky-500 text-white cursor-pointer">+ Add First Traveler</button>
       </div>
     `;
@@ -1865,8 +1877,9 @@ function renderTravelersTab(analytics) {
   container.innerHTML = travelers.map((trv, idx) => {
     const colorMeta = TRAVELER_COLORS[trv.color] || TRAVELER_COLORS.sky;
     const grpMeta = TRAVELER_GROUPS[trv.group] || TRAVELER_GROUPS.adult;
-    const split = splitById.get(trv.id);
     const initials = (trv.name || 'T').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+    const addrMapUrl = trv.address ? getStopMapUrl(trv.address) : '';
+    const hasCustomShare = trv.estShare !== null && trv.estShare !== '' && trv.estShare !== undefined && Number.isFinite(Number(trv.estShare));
 
     return `
       <article class="traveler-card group/trv rounded-2xl border border-white/12 bg-white/[0.035] hover:bg-white/[0.065] hover:border-white/25 p-4 flex flex-col justify-between gap-3 transition-all duration-300 animate-fadeUp" style="animation-delay: ${idx * 45}ms;">
@@ -1890,8 +1903,18 @@ function renderTravelersTab(analytics) {
             </div>
           </div>
 
-          <!-- Helpful Travel Logistics Pills (No Sensitive Raw ID Numbers) -->
+          <!-- Traveler Address & Helpful Travel Logistics -->
           <div class="space-y-1.5 text-[11px]">
+            ${trv.address ? `
+              <div class="flex items-start gap-2 rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-1.5 text-white/85">
+                <span class="text-sky-300 shrink-0 mt-0.5">${ICONS.pin}</span>
+                ${addrMapUrl ? `
+                  <a href="${esc(addrMapUrl)}" target="_blank" rel="noopener noreferrer" class="break-words hover:text-sky-300 transition-colors underline decoration-white/20 hover:decoration-sky-300">
+                    ${esc(getStopLocationLabel(trv.address))}
+                  </a>
+                ` : `<span class="break-words">${esc(trv.address)}</span>`}
+              </div>
+            ` : ''}
             ${trv.dietary ? `
               <div class="flex items-start gap-2 rounded-xl bg-amber-500/10 border border-amber-400/25 px-2.5 py-1.5 text-amber-100">
                 <span class="font-bold text-amber-300 shrink-0">Dietary:</span>
@@ -1913,16 +1936,16 @@ function renderTravelersTab(analytics) {
             ${trv.notes ? `
               <p class="text-white/60 leading-relaxed px-1 break-words">${esc(trv.notes)}</p>
             ` : ''}
-            ${!trv.dietary && !trv.gearNeeds && !trv.loyalty && !trv.notes ? `
+            ${!trv.address && !trv.dietary && !trv.gearNeeds && !trv.loyalty && !trv.notes ? `
               <button type="button" data-edit-trv="${esc(trv.id)}" class="w-full text-left rounded-xl border border-dashed border-white/12 bg-black/20 hover:bg-white/[0.05] px-3 py-2 text-[11px] text-white/45 hover:text-white/75 transition-colors cursor-pointer">
-                + Add dietary, seat, car seat, or travel notes
+                + Add address, dietary, seat, car seat, or travel notes
               </button>
             ` : ''}
           </div>
         </div>
 
-        <!-- Bottom: ID/Passport Ready Toggle + Individual Spend Total -->
-        <div class="pt-2.5 border-t border-white/10 flex items-center justify-between gap-2">
+        <!-- Bottom: ID/Passport Ready Toggle + Editable Est. Share -->
+        <div class="pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             data-toggle-trv-doc="${esc(trv.id)}"
@@ -1936,9 +1959,22 @@ function renderTravelersTab(analytics) {
             <span>${trv.docReady ? 'ID / Passport Ready' : 'Mark ID Ready'}</span>
           </button>
 
-          <div class="text-right tabular-nums">
-            <div class="text-[9px] font-bold uppercase tracking-wider text-white/45">Est. Share</div>
-            <div class="text-xs font-bold text-sky-200">${esc(formatMoney(split?.totalShare || 0, analytics.homeCur))}</div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[9px] font-bold uppercase tracking-wider text-white/50">Est. Share</span>
+            <div class="relative w-[92px]">
+              <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-sky-300/75">${esc(curSym)}</span>
+              <input
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="0.01"
+                placeholder="0.00"
+                value="${hasCustomShare ? Number(trv.estShare) : ''}"
+                data-trv-est-share="${esc(trv.id)}"
+                aria-label="Estimated share for ${esc(trv.name)}"
+                class="w-full rounded-xl border border-sky-400/25 bg-black/45 pl-6 pr-2 py-1 text-xs font-bold text-right text-sky-100 placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-sky-400/45 tabular-nums"
+              />
+            </div>
           </div>
         </div>
       </article>
@@ -1947,6 +1983,17 @@ function renderTravelersTab(analytics) {
 
   container.querySelectorAll('[data-edit-trv]').forEach((btn) => {
     btn.addEventListener('click', () => openTravelerModal(btn.dataset.editTrv));
+  });
+
+  container.querySelectorAll('[data-trv-est-share]').forEach((inp) => {
+    inp.addEventListener('input', () => {
+      const trv = travelers.find((t) => t.id === inp.dataset.trvEstShare);
+      if (!trv) return;
+      const raw = inp.value.trim();
+      trv.estShare = raw === '' ? null : Math.max(0, Number(raw) || 0);
+      renderSplitAndFxTab(getBudgetAnalytics(appStore.state));
+      scheduleCloudSave();
+    });
   });
 
   container.querySelectorAll('[data-toggle-trv-doc]').forEach((btn) => {
@@ -2005,6 +2052,8 @@ function renderSplitAndFxTab(analytics) {
       const tc = TRAVELER_COLORS[s.traveler.color] || TRAVELER_COLORS.sky;
       const barPct = Math.max(4, Math.round((s.totalShare / maxShare) * 100));
       const tripEq = tripCur ? convertHomeToTripCurrency(s.totalShare, budget) : null;
+      const isCustom = s.customEstShare !== null;
+
       return `
         <div class="rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2">
           <div class="flex items-center justify-between gap-2">
@@ -2012,6 +2061,7 @@ function renderSplitAndFxTab(analytics) {
               <span class="w-2.5 h-2.5 rounded-full ${tc.dot} shrink-0"></span>
               <span class="text-sm font-bold text-white truncate">${esc(s.traveler.name)}</span>
               <span class="text-[10px] text-white/45 uppercase">${esc(s.traveler.group)}</span>
+              ${isCustom ? `<span class="px-1.5 py-0.2 rounded-full bg-sky-500/18 border border-sky-400/35 text-[9px] font-bold text-sky-200">Custom</span>` : ''}
             </div>
             <div class="text-right tabular-nums shrink-0">
               <span class="text-sm font-bold text-white">${esc(formatMoney(s.totalShare, homeCur))}</span>
@@ -2056,7 +2106,7 @@ function renderSplitAndFxTab(analytics) {
         <div class="flex items-center justify-between gap-2">
           <div>
             <h4 class="text-sm font-bold text-white">Per-Traveler Spend Breakdown</h4>
-            <p class="text-[11px] text-white/55">Combines named Final Details (e.g. Aki $30, Min $40) + shared trip costs.</p>
+            <p class="text-[11px] text-white/55">Uses your custom Est. Share when set, or combines named Final Details + shared costs.</p>
           </div>
         </div>
         <div class="space-y-2.5">${cardsHtml}</div>
@@ -2109,7 +2159,7 @@ function renderSplitAndFxTab(analytics) {
           <div class="sm:col-span-3">
             <label class="block text-[10px] font-bold uppercase tracking-wider text-white/50 mb-1">From</label>
             <select id="fxCalcFrom" class="w-full rounded-xl border border-white/15 bg-black/50 px-2.5 py-2 text-xs font-semibold text-white cursor-pointer">
-              ${Object.values(CURRENCY_META).map((c) => `<option value="${c.code}" class="bg-slate-900" ${c.code === defaultFrom ? 'selected' : ''}>${c.flag} ${c.code}</option>`).join('')}
+              ${Object.values(CURRENCY_META).map((c) => `<option value="${c.code}" class="bg-slate-900" ${c.code === defaultFrom ? 'selected' : ''}>${c.code}</option>`).join('')}
             </select>
           </div>
           <div class="sm:col-span-2 flex justify-center">
@@ -2120,12 +2170,12 @@ function renderSplitAndFxTab(analytics) {
           <div class="sm:col-span-3">
             <label class="block text-[10px] font-bold uppercase tracking-wider text-white/50 mb-1">To</label>
             <select id="fxCalcTo" class="w-full rounded-xl border border-white/15 bg-black/50 px-2.5 py-2 text-xs font-semibold text-white cursor-pointer">
-              ${Object.values(CURRENCY_META).map((c) => `<option value="${c.code}" class="bg-slate-900" ${c.code === defaultTo ? 'selected' : ''}>${c.flag} ${c.code}</option>`).join('')}
+              ${Object.values(CURRENCY_META).map((c) => `<option value="${c.code}" class="bg-slate-900" ${c.code === defaultTo ? 'selected' : ''}>${c.code}</option>`).join('')}
             </select>
           </div>
         </div>
 
-        <!-- Tax & Tip Presets (Great for Out-of-State & Restaurant Checks) -->
+        <!-- Tax & Tip Presets -->
         <div class="grid grid-cols-2 gap-2.5">
           <div class="space-y-1">
             <div class="flex items-center justify-between text-[10px] text-white/55">
@@ -2238,9 +2288,7 @@ export function renderBudget() {
   if (pillBtn) {
     const h = getCurrencyMeta(analytics.homeCur);
     const t = analytics.tripCur ? getCurrencyMeta(analytics.tripCur) : null;
-    pillBtn.innerHTML = `
-      <span>${h.flag} ${h.code}${t ? ` → ${t.flag} ${t.code}` : ''}</span>
-    `;
+    pillBtn.innerHTML = `<span>${esc(h.code)}${t ? ` → ${esc(t.code)}` : ''}</span>`;
   }
 
   renderAutoSuggestBanner(state.budget);
@@ -2595,17 +2643,22 @@ export function openBudgetModal(itemId = null) {
 
 /**
  * ============================================================================
- * MODAL 2: ADD / EDIT TRAVELER PROFILE
+ * MODAL 2: ADD / EDIT TRAVELER PROFILE (With Address & Manual Est. Share)
  * ============================================================================
  */
 export function openTravelerModal(travelerId = null, defaultGroup = 'adult') {
   const budget = appStore.state.budget;
   if (!Array.isArray(budget.travelers)) budget.travelers = [];
   const existing = travelerId ? budget.travelers.find((t) => t.id === travelerId) : null;
+  const homeCur = budget.homeCurrency || 'USD';
+  const curSym = getCurrencySymbol(homeCur);
 
   let selectedGroup = existing?.group || defaultGroup || 'adult';
   let selectedColor = existing?.color || Object.keys(TRAVELER_COLORS)[budget.travelers.length % 6];
   const inp = 'w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:outline-none focus:ring-2 focus:ring-sky-400/40 transition-all';
+  const initEstShare = (existing?.estShare !== null && existing?.estShare !== '' && existing?.estShare !== undefined && Number.isFinite(Number(existing.estShare)))
+    ? Number(existing.estShare)
+    : '';
 
   openModal({
     title: existing ? `Edit Traveler · ${existing.name}` : 'Add Traveler Profile',
@@ -2624,6 +2677,20 @@ export function openTravelerModal(travelerId = null, defaultGroup = 'adult') {
                   selectedGroup === k ? `${g.badge} ring-1 ring-white/50` : 'bg-black/35 border-white/10 text-white/60 hover:text-white'
                 }">${esc(g.label)}</button>
               `).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-white/65 mb-1">Address <span class="text-white/40 font-normal">(Pickup, Home or Hotel)</span></label>
+            <input id="tAddress" placeholder="e.g. 123 Main St, La Puente, CA" class="${inp}" value="${esc(existing?.address || '')}" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-sky-300/90 mb-1">Est. Share (${esc(homeCur)})</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-sky-300/75">${esc(curSym)}</span>
+              <input id="tEstShare" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" value="${initEstShare}" class="${inp} pl-7 text-right tabular-nums border-sky-400/30" />
             </div>
           </div>
         </div>
@@ -2678,11 +2745,18 @@ export function openTravelerModal(travelerId = null, defaultGroup = 'adult') {
           const name = document.getElementById('tName').value.trim();
           if (!name) return showToast('Please enter a traveler name', 'error');
 
+          const estShareRaw = document.getElementById('tEstShare')?.value.trim() || '';
+          const estShare = estShareRaw !== '' && Number.isFinite(Number(estShareRaw))
+            ? Math.max(0, Number(estShareRaw))
+            : null;
+
           const payload = {
             id: existing ? existing.id : uid('trv'),
             name,
             group: selectedGroup,
             color: selectedColor,
+            address: document.getElementById('tAddress').value.trim(),
+            estShare,
             dietary: document.getElementById('tDietary').value.trim(),
             gearNeeds: document.getElementById('tGear').value.trim(),
             loyalty: document.getElementById('tLoyalty').value.trim(),

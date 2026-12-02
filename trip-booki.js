@@ -20,7 +20,7 @@ import {
 } from './trip-planner.js';
 
 import {
-  CURRENCY_META,
+  isValidCurrencyCode,
   formatMoney,
   getSupportedCurrencyOptionsHtml
 } from './trip-budget-estimator.js';
@@ -183,7 +183,7 @@ function resolveReservationCategoryKey(rawType, customCategoriesList = null) {
   return 'hotel';
 }
 
-export function normalizeReservationItem(raw, customCategoriesList = null) {
+export function normalizeReservationItem(raw, customCategoriesList = null, budgetRef = null) {
   const type = resolveReservationCategoryKey(raw?.type, customCategoriesList);
   const status = RESERVATION_STATUS_META[raw?.status] ? raw.status : 'pending';
 
@@ -209,8 +209,9 @@ export function normalizeReservationItem(raw, customCategoriesList = null) {
   const checkIn = formatBookingDateTime(startDate, startTime, rawCheckIn);
   const checkOut = formatBookingDateTime(endDate, endTime, rawCheckOut);
 
-  const rawCur = String(raw?.costCurrency || '').toUpperCase();
-  const costCurrency = CURRENCY_META[rawCur] ? rawCur : '';
+  const budgetForCheck = budgetRef || appStore.state?.budget;
+  const rawCur = String(raw?.costCurrency || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  const costCurrency = rawCur && isValidCurrencyCode(rawCur, budgetForCheck) ? rawCur : '';
   const estimatedCost = raw?.estimatedCost !== null && raw?.estimatedCost !== '' && raw?.estimatedCost !== undefined && Number.isFinite(Number(raw.estimatedCost))
     ? Math.max(0, Number(raw.estimatedCost))
     : null;
@@ -479,9 +480,10 @@ function normalizeUrlForCompare(url) {
  */
 export function normalizeTripBookiAndNotes(rawTrip, isDefaultThanksgiving, baseTrip) {
   const customList = Array.isArray(rawTrip?.customCategories) ? rawTrip.customCategories : [];
+  const budgetContext = rawTrip?.budget || baseTrip?.budget || null;
   const normalizedReservations = Array.isArray(rawTrip?.reservations)
-    ? rawTrip.reservations.map((r) => normalizeReservationItem(r, customList)).filter((r) => r.title)
-    : (isDefaultThanksgiving ? (baseTrip.reservations || []).map((r) => normalizeReservationItem(r, customList)) : []);
+    ? rawTrip.reservations.map((r) => normalizeReservationItem(r, customList, budgetContext)).filter((r) => r.title)
+    : (isDefaultThanksgiving ? (baseTrip.reservations || []).map((r) => normalizeReservationItem(r, customList, budgetContext)) : []);
 
   if (Array.isArray(rawTrip?.links) && rawTrip.links.length > 0) {
     const existingUrls = new Set(
@@ -607,7 +609,8 @@ function clearReservationDragVisuals() {
 export function renderReservations() {
   const state = appStore.state;
   const list = Array.isArray(state.reservations) ? state.reservations : [];
-  const homeCur = state.budget?.homeCurrency || 'USD';
+  const budget = state.budget || {};
+  const homeCur = budget.homeCurrency || 'USD';
   const allCats = getAllCategories();
 
   const summaryEl = document.getElementById('vaultStatusSummary');
@@ -827,7 +830,7 @@ export function renderReservations() {
     const hasTimes = Boolean(displayStart || displayEnd);
     const linkTitle = getBookingLinkLabel(res);
 
-    const costCur = res.costCurrency || homeCur;
+    const costCur = (res.costCurrency && isValidCurrencyCode(res.costCurrency, budget)) ? res.costCurrency : homeCur;
     const hasFinalCost = res.finalCost !== null && res.finalCost !== '' && res.finalCost !== undefined && Number.isFinite(Number(res.finalCost));
     const hasEstCost = Number(res.estimatedCost) > 0;
     const hasAnyCost = hasFinalCost || hasEstCost;
@@ -911,12 +914,12 @@ export function renderReservations() {
                   class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/28 border border-emerald-400/35 text-[11px] font-bold text-emerald-200 transition-all cursor-pointer tabular-nums"
                 >
                   <span>${ICONS.syncLink}</span>
-                  <span>${esc(formatMoney(displayCostVal, costCur))}</span>
+                  <span>${esc(formatMoney(displayCostVal, costCur, { budget }))}</span>
                   <span class="text-[9px] uppercase tracking-wider text-emerald-300/80">${costLabel} · In Budget</span>
                 </button>
               ` : `
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/8 border border-white/15 text-[11px] font-semibold text-white/80 tabular-nums">
-                  <span>${esc(formatMoney(displayCostVal, costCur))}</span>
+                  <span>${esc(formatMoney(displayCostVal, costCur, { budget }))}</span>
                   <span class="text-[9px] uppercase tracking-wider text-white/45">${costLabel}</span>
                 </span>
               `}
@@ -1066,7 +1069,7 @@ export function renderReservations() {
 
 /**
  * ============================================================================
- * BOOKI ADD / EDIT RESERVATION MODAL (UNIFIED CATEGORIES + BUDGET COST SYNC)
+ * BOOKI ADD / EDIT RESERVATION MODAL (UNIFIED CATEGORIES + CUSTOM CURRENCY SYNC)
  * ============================================================================
  */
 export function openReservationModal(reservationId = null, preselectedType = null) {
@@ -1076,8 +1079,12 @@ export function openReservationModal(reservationId = null, preselectedType = nul
   const allCats = getAllCategories();
   const budget = state.budget || {};
   const homeCur = budget.homeCurrency || 'USD';
-  const defaultCur = existing?.costCurrency || budget.tripCurrency || homeCur;
+  const defaultCur = (existing?.costCurrency && isValidCurrencyCode(existing.costCurrency, budget))
+    ? existing.costCurrency
+    : (budget.tripCurrency || homeCur);
   const travelers = Array.isArray(budget.travelers) ? budget.travelers : [];
+  const adultTravelers = travelers.filter((t) => t.group === 'adult');
+  const splitPool = adultTravelers.length > 0 ? adultTravelers : travelers;
 
   let selectedType = existing?.type
     ? resolveCategoryKey(existing.type)
@@ -1140,10 +1147,10 @@ export function openReservationModal(reservationId = null, preselectedType = nul
 
   const initAssignee = existing?.assigneeIds?.[0] || '';
   const initPaidBy = existing?.paidById || '';
-  const travelerSelectOptions = `<option value="" class="bg-slate-900">Split All Travelers</option>` +
-    travelers.map((t) => `<option value="${esc(t.id)}" class="bg-slate-900" ${initAssignee === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
+  const travelerSelectOptions = `<option value="" class="bg-slate-900">Split: All Adults</option>` +
+    splitPool.map((t) => `<option value="${esc(t.id)}" class="bg-slate-900" ${initAssignee === t.id ? 'selected' : ''}>${esc(t.name)} Only</option>`).join('');
   const paidBySelectOptions = `<option value="" class="bg-slate-900">Not tracked</option>` +
-    travelers.map((t) => `<option value="${esc(t.id)}" class="bg-slate-900" ${initPaidBy === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
+    splitPool.map((t) => `<option value="${esc(t.id)}" class="bg-slate-900" ${initPaidBy === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
 
   openModal({
     title: existing ? 'Edit Booking / Reservation' : 'Add Booking / Reservation',
@@ -1253,7 +1260,7 @@ export function openReservationModal(reservationId = null, preselectedType = nul
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div>
                 <label class="block text-[10px] font-semibold text-white/60 mb-1">Currency</label>
-                <select id="rCostCurrency" class="${inp} py-2 text-xs">${getSupportedCurrencyOptionsHtml(defaultCur)}</select>
+                <select id="rCostCurrency" class="${inp} py-2 text-xs">${getSupportedCurrencyOptionsHtml(defaultCur, { budget })}</select>
               </div>
               <div>
                 <label class="block text-[10px] font-semibold text-white/60 mb-1">Estimated Cost</label>
@@ -1265,10 +1272,10 @@ export function openReservationModal(reservationId = null, preselectedType = nul
               </div>
             </div>
 
-            ${travelers.length > 0 ? `
+            ${splitPool.length > 0 ? `
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <label class="block text-[10px] font-semibold text-white/55 mb-1">For Traveler</label>
+                  <label class="block text-[10px] font-semibold text-white/55 mb-1">Cost Split</label>
                   <select id="rCostAssignee" class="${inp} py-2 text-xs">${travelerSelectOptions}</select>
                 </div>
                 <div>
@@ -1349,7 +1356,7 @@ export function openReservationModal(reservationId = null, preselectedType = nul
             finalCost: finRaw !== '' ? Math.max(0, Number(finRaw) || 0) : null,
             assigneeIds: assigneeVal ? [assigneeVal] : [],
             paidById: paidByVal
-          });
+          }, null, budget);
 
           if (existing) {
             Object.assign(existing, payload);

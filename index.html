@@ -551,7 +551,7 @@
       </div>
 
       <!-- MODULE B: FULL-WIDTH ARCHITECTURAL BUDGET ESTIMATOR (Financial Command Center) -->
-      <div id="budgetCommandCenter" class="budget-command-card relative rounded-3xl bg-[#16171d]/78 backdrop-blur-2xl border border-white/14 p-4 sm:p-6 shadow-2xl shadow-black/45 hover:border-white/22 transition-all duration-300 space-y-5 overflow-hidden">
+      <div id="budgetCommandCenter" class="budget-command-card relative rounded-2xl sm:rounded-3xl bg-[#16171d]/78 backdrop-blur-2xl border border-white/14 p-3.5 sm:p-6 shadow-2xl shadow-black/45 hover:border-white/22 transition-all duration-300 space-y-4 sm:space-y-5 overflow-hidden">
         <!-- Architectural Top Accent Beam -->
         <div class="pointer-events-none absolute top-0 left-8 right-8 h-[2px] rounded-full bg-gradient-to-r from-emerald-400/75 via-sky-400/85 to-orange-400/75 opacity-80"></div>
         <!-- Subtle Ambient Glow -->
@@ -570,7 +570,7 @@
                 <button
                   id="budgetCurrencyPillBtn"
                   type="button"
-                  title="Configure Home & Trip Currency, Live FX & Card Fees"
+                  title="Configure Home & Trip Currency, Custom Currencies & Live FX"
                   class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/15 hover:bg-sky-500/28 border border-sky-400/35 text-sky-100 transition-all cursor-pointer"
                 >
                   USD
@@ -614,14 +614,14 @@
         <div id="budgetAutoSuggestBanner" class="relative z-10 hidden"></div>
 
         <!-- 4-Card Live Financial Telemetry KPI Strip -->
-        <div id="budgetKpiGrid" class="relative z-10 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+        <div id="budgetKpiGrid" class="relative z-10 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3"></div>
 
         <!-- Visual Category Spending Mix Bar -->
         <div id="budgetCategoryBarWrap" class="relative z-10 hidden"></div>
 
-        <!-- 3-Tab Glass Switcher Bar -->
-        <div class="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
-          <div id="budgetTabBar" class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-black/40 border border-white/12"></div>
+        <!-- 3-Tab Switcher Bar (Clean 3-Col Row on Mobile · Glass Pill Box on Desktop) -->
+        <div class="relative z-10 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3 pt-2 border-t border-white/10">
+          <div id="budgetTabBar" class="grid grid-cols-3 w-full sm:w-auto sm:inline-flex items-center gap-1.5 sm:gap-1 p-0 sm:p-1 rounded-none sm:rounded-full bg-transparent sm:bg-black/40 border-0 sm:border sm:border-white/12"></div>
           <div id="budgetSourceFilters" class="flex flex-wrap items-center gap-1.5"></div>
         </div>
 

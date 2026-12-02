@@ -842,6 +842,7 @@ export function createInitialState() {
     budget: {
       homeCurrency: 'USD',
       tripCurrency: '',
+      customCurrencies: [],
       manualRate: null,
       foreignFeePct: 0,
       defaultTaxPct: 0,
@@ -1111,6 +1112,7 @@ export function createNewDefaultTrip({
     budget: {
       homeCurrency: 'USD',
       tripCurrency: '',
+      customCurrencies: [],
       manualRate: null,
       foreignFeePct: 0,
       defaultTaxPct: 0,
@@ -1320,7 +1322,11 @@ function isPristineDefaultPayload(payloadStr) {
     if (t?.meta?.title !== 'Welcome to your Thanksgiving Getaway') return false;
     if ((t?.customCategories || []).length > 0) return false;
     if (String(t?.notes || '').trim() || String(t?.notesHtml || '').trim()) return false;
-    if (t?.budget?.tripCurrency || (t?.budget?.homeCurrency && t.budget.homeCurrency !== 'USD')) return false;
+    if (
+      t?.budget?.tripCurrency ||
+      (t?.budget?.homeCurrency && t.budget.homeCurrency !== 'USD') ||
+      (Array.isArray(t?.budget?.customCurrencies) && t.budget.customCurrencies.length > 0)
+    ) return false;
     const defaultNames = new Set(['Traveler 1', 'Traveler 2', 'Baby']);
     const anyCustomTraveler = (t?.budget?.travelers || []).some(
       (trv) =>
@@ -1336,7 +1342,10 @@ function isPristineDefaultPayload(payloadStr) {
     const anyDone = (t?.checklists || []).some((g) => (g?.items || []).some((i) => i.done));
     if (anyDone) return false;
     const anyFinalBudget = (t?.budget?.items || []).some(
-      (i) => (i?.final !== null && i?.final !== undefined && i?.final !== '') || (Array.isArray(i?.finalEntries) && i.finalEntries.length > 0)
+      (i) =>
+        (i?.final !== null && i?.final !== undefined && i?.final !== '') ||
+        (Array.isArray(i?.finalEntries) && i.finalEntries.length > 0) ||
+        (i?.currency && i.currency !== 'USD')
     );
     if (anyFinalBudget) return false;
     const anyConfirmedOrCodeOrCost = (t?.reservations || []).some(

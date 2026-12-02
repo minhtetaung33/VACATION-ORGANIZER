@@ -801,7 +801,7 @@ body::-webkit-scrollbar,
 }
 
 /* ============================================================================
-   COMPASS MODE: CUTE ANIMATED NEARBY PLACES (Restaurants, Attractions, Restrooms, Gas, Parking)
+   COMPASS MODE: CUTE ANIMATED NEARBY PLACES (Restaurants, Attractions, Restrooms, Gas, EV Charging, Parking)
    ============================================================================ */
 
 .mapify-poi-wrap {
@@ -889,6 +889,14 @@ body::-webkit-scrollbar,
 }
 .mapify-poi-pin--gas .mapify-poi-glyph {
   animation: mapifyPoiFuelPulse 2.3s ease-in-out infinite;
+}
+
+.mapify-poi-pin--ev {
+  --poi-accent: #facc15;
+  --poi-rgb: 250, 204, 21;
+}
+.mapify-poi-pin--ev .mapify-poi-glyph {
+  animation: mapifyPoiEvZap 2.1s ease-in-out infinite;
 }
 
 .mapify-poi-pin--parking {
@@ -1017,6 +1025,13 @@ body::-webkit-scrollbar,
   0%, 100% { transform: scale(1); }
   40%      { transform: scale(1.16) rotate(-5deg); }
   70%      { transform: scale(0.98) rotate(3deg); }
+}
+
+@keyframes mapifyPoiEvZap {
+  0%, 100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+  25%      { transform: scale(1.18) rotate(-5deg); filter: brightness(1.35) drop-shadow(0 0 6px rgba(250, 204, 21, 0.85)); }
+  45%      { transform: scale(0.96) rotate(3deg); filter: brightness(1.05); }
+  65%      { transform: scale(1.12) rotate(-2deg); filter: brightness(1.25); }
 }
 
 @keyframes mapifyPoiParkRock {

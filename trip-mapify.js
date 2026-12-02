@@ -28,7 +28,7 @@ export function registerMapifyHooks(overrides = {}) {
 
 /**
  * Map Tile Themes (100% Free, Zero-API-Key Esri Basemaps)
- * - Compass (dark): Dark canvas + cute animated nearby places (restaurants, attractions, restrooms, gas, parking)
+ * - Compass (dark): Dark canvas + cute animated nearby places (restaurants, attractions, restrooms, gas, EV charging, parking)
  * - Street (street): Unchanged Esri World Street Map
  * - Wayfinder (basemap): Clean, crisp, pastel Esri World Topographic Map + smart non-overlapping route pills & soft halos
  */
@@ -138,6 +138,18 @@ const DARK_POI_CATEGORIES = {
     photonQueries: ['gas station'],
     svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><path d="M4 20V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v14"/><path d="M2 20h14"/><path d="M6 8h6"/><path d="M14 12h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V9.5L18.5 7"/></svg>`
   },
+  ev: {
+    key: 'ev',
+    label: 'EV Charge',
+    fullLabel: 'EV Charging Station',
+    accent: '#facc15',
+    pillActive: 'bg-yellow-400/25 border-yellow-300/60 text-yellow-100',
+    pinClass: 'mapify-poi-pin--ev',
+    maxItems: 8,
+    esriCategory: 'EV Charging Station',
+    photonQueries: ['charging station', 'ev charging'],
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`
+  },
   parking: {
     key: 'parking',
     label: 'Parking',
@@ -152,7 +164,7 @@ const DARK_POI_CATEGORIES = {
   }
 };
 
-const POI_STORAGE_KEY = 'tripos_dark_poi_cache_v1';
+const POI_STORAGE_KEY = 'tripos_dark_poi_cache_v2';
 const POI_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 /**
@@ -182,7 +194,7 @@ const mapState = {
   tourTimer: null,
   isTourPlaying: false,
   // Compass Mode Nearby POI Discovery State
-  activePoiCategories: new Set(['restaurant', 'attraction', 'restroom', 'gas', 'parking']),
+  activePoiCategories: new Set(['restaurant', 'attraction', 'restroom', 'gas', 'ev', 'parking']),
   poiCache: new Map(),
   currentPois: [],
   lastPoiSignature: '',
@@ -517,7 +529,7 @@ async function fetchWikipediaSightsForAnchor(anchor) {
 }
 
 /**
- * Source 3: Photon OpenStreetMap Search (Fast, CORS-Enabled OSM Places & Restroom Backup)
+ * Source 3: Photon OpenStreetMap Search (Fast, CORS-Enabled OSM Places, EV Chargers & Restroom Backup)
  */
 async function fetchPhotonPlacesForAnchor(anchor, catMeta, box) {
   const queries = Array.isArray(catMeta.photonQueries) ? catMeta.photonQueries : [];
@@ -601,6 +613,7 @@ function curateNearbyPois(parsedItems, anchorCoordsList, maxMiles = 4.5) {
     attraction: [],
     restroom: [],
     gas: [],
+    ev: [],
     parking: []
   };
 
@@ -751,7 +764,7 @@ function renderPoiFilterBar() {
 
   dock.classList.remove('hidden');
 
-  const counts = { restaurant: 0, attraction: 0, restroom: 0, gas: 0, parking: 0 };
+  const counts = { restaurant: 0, attraction: 0, restroom: 0, gas: 0, ev: 0, parking: 0 };
   mapState.currentPois.forEach((p) => {
     if (counts[p.category] !== undefined) counts[p.category]++;
   });
@@ -791,7 +804,7 @@ function renderPoiFilterBar() {
       <button
         type="button"
         id="mapifyPoiScanBtn"
-        title="Scan visible map area for restaurants, sights, restrooms, gas & parking"
+        title="Scan visible map area for restaurants, sights, restrooms, gas, EV charging & parking"
         class="mapify-poi-pill inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-semibold cursor-pointer ${scanHighlight}"
       >
         <span>${mapState.poiLoading ? 'Loading…' : mapState.poiNeedsAreaScan ? 'Scan Area' : 'Refresh'}</span>
@@ -901,7 +914,7 @@ async function syncDarkNearbyPois(forceRefresh = false, useViewportBounds = fals
     if (Array.isArray(list)) allFound.push(...list);
   });
 
-  const countByCat = { restaurant: 0, attraction: 0, restroom: 0, gas: 0, parking: 0 };
+  const countByCat = { restaurant: 0, attraction: 0, restroom: 0, gas: 0, ev: 0, parking: 0 };
   allFound.forEach((item) => {
     if (countByCat[item.category] !== undefined) countByCat[item.category]++;
   });
@@ -1117,7 +1130,7 @@ function ensureMapifyShell() {
         <!-- Mapify Interactive Toolbar -->
         <div class="flex flex-wrap items-center gap-1.5">
           <div class="inline-flex items-center p-0.5 rounded-full bg-black/40 border border-white/12">
-            <button type="button" data-mapify-theme="dark" title="Compass dark map with animated nearby restaurants, attractions, restrooms, gas & parking" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/22 text-white shadow cursor-pointer">Compass</button>
+            <button type="button" data-mapify-theme="dark" title="Compass dark map with animated nearby restaurants, attractions, restrooms, gas, EV charging & parking" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/22 text-white shadow cursor-pointer">Compass</button>
             <button type="button" data-mapify-theme="street" title="Classic street map" class="px-2.5 py-1 rounded-full text-[11px] font-medium text-white/60 hover:text-white cursor-pointer">Street</button>
             <button type="button" data-mapify-theme="basemap" title="Wayfinder clean pastel topographic map with floating route pills" class="px-2.5 py-1 rounded-full text-[11px] font-medium text-white/60 hover:text-white cursor-pointer">Wayfinder</button>
           </div>

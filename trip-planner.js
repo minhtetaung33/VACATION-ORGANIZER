@@ -842,8 +842,10 @@ export function createInitialState() {
     budget: {
       homeCurrency: 'USD',
       tripCurrency: '',
+      tripCurrencies: [],
       customCurrencies: [],
       manualRate: null,
+      manualRates: {},
       foreignFeePct: 0,
       defaultTaxPct: 0,
       defaultTipPct: 0,
@@ -1112,8 +1114,10 @@ export function createNewDefaultTrip({
     budget: {
       homeCurrency: 'USD',
       tripCurrency: '',
+      tripCurrencies: [],
       customCurrencies: [],
       manualRate: null,
+      manualRates: {},
       foreignFeePct: 0,
       defaultTaxPct: 0,
       defaultTipPct: 0,
@@ -1324,8 +1328,10 @@ function isPristineDefaultPayload(payloadStr) {
     if (String(t?.notes || '').trim() || String(t?.notesHtml || '').trim()) return false;
     if (
       t?.budget?.tripCurrency ||
+      (Array.isArray(t?.budget?.tripCurrencies) && t.budget.tripCurrencies.length > 0) ||
       (t?.budget?.homeCurrency && t.budget.homeCurrency !== 'USD') ||
-      (Array.isArray(t?.budget?.customCurrencies) && t.budget.customCurrencies.length > 0)
+      (Array.isArray(t?.budget?.customCurrencies) && t.budget.customCurrencies.length > 0) ||
+      (t?.budget?.manualRates && Object.keys(t.budget.manualRates).length > 0)
     ) return false;
     const defaultNames = new Set(['Traveler 1', 'Traveler 2', 'Baby']);
     const anyCustomTraveler = (t?.budget?.travelers || []).some(

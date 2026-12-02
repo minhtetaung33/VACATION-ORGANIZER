@@ -18,7 +18,7 @@ import {
 
 /**
  * ============================================================================
- * GLOBAL + CUSTOM CURRENCY REGISTRY & LIVE FX ENGINE
+ * GLOBAL + CUSTOM CURRENCY REGISTRY & MULTI-COUNTRY LIVE FX ENGINE
  * ============================================================================
  */
 export const CURRENCY_META = {
@@ -149,6 +149,29 @@ export function getAllCurrencies(budget = appStore.state?.budget) {
   return merged;
 }
 
+export function getActiveTripCurrencies(budget = appStore.state?.budget) {
+  if (!budget) return [];
+  const home = String(budget.homeCurrency || 'USD').toUpperCase();
+  const all = getAllCurrencies(budget);
+  const seen = new Set();
+  const list = [];
+
+  const pushCode = (raw) => {
+    const c = String(raw || '').toUpperCase().trim();
+    if (!c || c === home || seen.has(c) || !all[c]) return;
+    seen.add(c);
+    list.push(c);
+  };
+
+  if (Array.isArray(budget.tripCurrencies)) {
+    budget.tripCurrencies.forEach(pushCode);
+  }
+  if (budget.tripCurrency) {
+    pushCode(budget.tripCurrency);
+  }
+  return list;
+}
+
 export function isValidCurrencyCode(code, budget = appStore.state?.budget) {
   const c = String(code || '').toUpperCase().trim();
   if (!c) return false;
@@ -179,23 +202,57 @@ export function formatMoney(amount, currencyCode = 'USD', { compact = false, bud
   return `${sign}${meta.symbol}${formatted}`;
 }
 
-export function getSupportedCurrencyOptionsHtml(selectedCode = 'USD', { includeNoneLabel = '', budget = appStore.state?.budget } = {}) {
+export function getSupportedCurrencyOptionsHtml(
+  selectedCode = 'USD',
+  { includeNoneLabel = '', budget = appStore.state?.budget, groupTripFirst = true } = {}
+) {
   const all = getAllCurrencies(budget);
+  const homeCur = String(budget?.homeCurrency || 'USD').toUpperCase();
+  const activeTripCurs = getActiveTripCurrencies(budget);
+
+  const renderOpt = (c) =>
+    `<option value="${esc(c.code)}" class="bg-slate-900" ${selectedCode === c.code ? 'selected' : ''}>${esc(c.code)} (${esc(c.symbol.trim())}) — ${esc(c.name)}${c.isCustom ? ' ★' : ''}</option>`;
+
   let html = '';
   if (includeNoneLabel) {
     html += `<option value="" class="bg-slate-900" ${!selectedCode ? 'selected' : ''}>${esc(includeNoneLabel)}</option>`;
   }
-  html += Object.values(all)
-    .map((c) => `<option value="${esc(c.code)}" class="bg-slate-900" ${selectedCode === c.code ? 'selected' : ''}>${esc(c.code)} (${esc(c.symbol.trim())}) — ${esc(c.name)}${c.isCustom ? ' ★' : ''}</option>`)
-    .join('');
+
+  if (groupTripFirst && activeTripCurs.length > 0) {
+    const priorityCodes = [homeCur, ...activeTripCurs].filter((code, idx, arr) => all[code] && arr.indexOf(code) === idx);
+    const prioritySet = new Set(priorityCodes);
+    const rest = Object.values(all).filter((c) => !prioritySet.has(c.code));
+
+    html += `<optgroup label="Active Trip Currencies" class="bg-slate-900 text-sky-300">`;
+    html += priorityCodes.map((code) => renderOpt(all[code])).join('');
+    html += `</optgroup>`;
+    html += `<optgroup label="All Currencies" class="bg-slate-900 text-white/60">`;
+    html += rest.map(renderOpt).join('');
+    html += `</optgroup>`;
+    return html;
+  }
+
+  html += Object.values(all).map(renderOpt).join('');
   return html;
 }
 
 /**
- * Helper: Rate of `code` per 1 `homeCur` (using custom ratePerHome, live cache, or fallback)
+ * Helper: Rate of `code` per 1 `homeCur` (checks per-currency manual lock, custom rate, live cache, then fallback)
  */
 function getRatePerHome(code, homeCur, budget) {
   if (code === homeCur) return { rate: 1, isManual: false, isLive: true, updatedDate: '' };
+
+  const lockedMap = budget?.manualRates && typeof budget.manualRates === 'object' ? budget.manualRates : null;
+  if (lockedMap && Number(lockedMap[code]) > 0) {
+    return { rate: Number(lockedMap[code]), isManual: true, isLive: false, updatedDate: 'Locked' };
+  }
+
+  const primaryTrip = Array.isArray(budget?.tripCurrencies) && budget.tripCurrencies.length > 0
+    ? budget.tripCurrencies[0]
+    : String(budget?.tripCurrency || '').toUpperCase();
+  if (Number(budget?.manualRate) > 0 && primaryTrip && code === primaryTrip) {
+    return { rate: Number(budget.manualRate), isManual: true, isLive: false, updatedDate: 'Locked' };
+  }
 
   const all = getAllCurrencies(budget);
   const meta = all[code];
@@ -227,30 +284,16 @@ export function getEffectiveExchangeRate(fromCode, toCode, budget = appStore.sta
   if (from === to) return { rate: 1, isManual: false, isLive: true, updatedDate: '' };
 
   const home = String(budget?.homeCurrency || 'USD').toUpperCase();
-  const trip = String(budget?.tripCurrency || '').toUpperCase();
-  const manual = Number(budget?.manualRate);
+  const rFrom = getRatePerHome(from, home, budget);
+  const rTo = getRatePerHome(to, home, budget);
 
-  if (Number.isFinite(manual) && manual > 0 && trip) {
-    if (from === home && to === trip) {
-      return { rate: manual, isManual: true, isLive: false, updatedDate: 'Locked' };
-    }
-    if (from === trip && to === home) {
-      return { rate: 1 / manual, isManual: true, isLive: false, updatedDate: 'Locked' };
-    }
-  }
-
-  const all = getAllCurrencies(budget);
-  const fromMeta = all[from];
-  const toMeta = all[to];
-  if ((fromMeta?.isCustom && Number(fromMeta.ratePerHome) > 0) || (toMeta?.isCustom && Number(toMeta.ratePerHome) > 0)) {
-    const rFrom = getRatePerHome(from, home, budget);
-    const rTo = getRatePerHome(to, home, budget);
+  if (rFrom.isManual || rTo.isManual) {
     if (rFrom.rate > 0 && rTo.rate > 0) {
       return {
         rate: rTo.rate / rFrom.rate,
         isManual: true,
         isLive: false,
-        updatedDate: 'Custom'
+        updatedDate: rTo.updatedDate || rFrom.updatedDate || 'Locked'
       };
     }
   }
@@ -265,18 +308,13 @@ export function getEffectiveExchangeRate(fromCode, toCode, budget = appStore.sta
     };
   }
 
-  const cachedHome = fxStore.cacheByBase.get(home);
-  if (cachedHome?.rates) {
-    const rFrom = from === home ? 1 : Number(cachedHome.rates[from]);
-    const rTo = to === home ? 1 : Number(cachedHome.rates[to]);
-    if (rFrom > 0 && rTo > 0) {
-      return {
-        rate: rTo / rFrom,
-        isManual: false,
-        isLive: true,
-        updatedDate: cachedHome.updatedDate || ''
-      };
-    }
+  if (rFrom.isLive && rTo.isLive && rFrom.rate > 0 && rTo.rate > 0) {
+    return {
+      rate: rTo.rate / rFrom.rate,
+      isManual: false,
+      isLive: true,
+      updatedDate: rTo.updatedDate || rFrom.updatedDate || ''
+    };
   }
 
   const fFrom = FALLBACK_USD_RATES[from] || 1;
@@ -300,12 +338,18 @@ export function convertToHomeCurrency(amount, itemCurrency, budget = appStore.st
   return converted;
 }
 
-export function convertHomeToTripCurrency(homeAmount, budget = appStore.state?.budget) {
-  const tripCur = String(budget?.tripCurrency || '').toUpperCase();
+export function convertHomeToCurrency(homeAmount, targetCurrency, budget = appStore.state?.budget) {
+  const target = String(targetCurrency || '').toUpperCase();
   const homeCur = String(budget?.homeCurrency || 'USD').toUpperCase();
-  if (!tripCur || tripCur === homeCur) return null;
-  const { rate } = getEffectiveExchangeRate(homeCur, tripCur, budget);
+  if (!target || target === homeCur) return null;
+  const { rate } = getEffectiveExchangeRate(homeCur, target, budget);
   return (Number(homeAmount) || 0) * rate;
+}
+
+export function convertHomeToTripCurrency(homeAmount, budget = appStore.state?.budget) {
+  const active = getActiveTripCurrencies(budget);
+  if (active.length === 0) return null;
+  return convertHomeToCurrency(homeAmount, active[0], budget);
 }
 
 async function fetchJsonSafe(url, timeoutMs = 5500) {
@@ -373,19 +417,27 @@ export async function refreshExchangeRates(force = false) {
   }
 }
 
-function detectSuggestedTripCurrency(trip = appStore.state) {
+/**
+ * Multi-Country Auto-Suggest: detects ALL destination currencies not yet enabled on this trip
+ */
+function detectSuggestedTripCurrencies(trip = appStore.state) {
   const budget = trip?.budget;
-  if (!budget || budget.tripCurrency) return null;
+  if (!budget) return [];
   const home = String(budget.homeCurrency || 'USD').toUpperCase();
+  const activeSet = new Set(getActiveTripCurrencies(budget));
   const textBlob = (trip?.days || [])
     .map((d) => `${d?.location || ''} ${d?.locationFullName || ''}`)
     .join(' ');
+
+  const found = [];
+  const seenCodes = new Set();
   for (const hint of DESTINATION_CURRENCY_HINTS) {
-    if (hint.regex.test(textBlob) && hint.code !== home) {
-      return hint;
+    if (hint.regex.test(textBlob) && hint.code !== home && !activeSet.has(hint.code) && !seenCodes.has(hint.code)) {
+      seenCodes.add(hint.code);
+      found.push(hint);
     }
   }
-  return null;
+  return found;
 }
 
 /**
@@ -493,8 +545,10 @@ export function normalizeBudgetState(rawBudget, baseBudget) {
   const base = baseBudget || {
     homeCurrency: 'USD',
     tripCurrency: '',
+    tripCurrencies: [],
     customCurrencies: [],
     manualRate: null,
+    manualRates: {},
     foreignFeePct: 0,
     defaultTaxPct: 0,
     defaultTipPct: 0,
@@ -515,8 +569,38 @@ export function normalizeBudgetState(rawBudget, baseBudget) {
   const rawHome = String(rawBudget?.homeCurrency || base.homeCurrency || 'USD').toUpperCase();
   const homeCurrency = validCurMap[rawHome] ? rawHome : 'USD';
 
-  const rawTripCur = String(rawBudget?.tripCurrency || '').toUpperCase();
-  const tripCurrency = rawTripCur && validCurMap[rawTripCur] && rawTripCur !== homeCurrency ? rawTripCur : '';
+  // Build deduplicated multi-country tripCurrencies[] while preserving backwards compatibility with tripCurrency
+  const seenTripCurs = new Set();
+  const tripCurrencies = [];
+  const pushTripCur = (rawCode) => {
+    const c = String(rawCode || '').toUpperCase().trim();
+    if (!c || c === homeCurrency || !validCurMap[c] || seenTripCurs.has(c)) return;
+    seenTripCurs.add(c);
+    tripCurrencies.push(c);
+  };
+  if (Array.isArray(rawBudget?.tripCurrencies)) {
+    rawBudget.tripCurrencies.forEach(pushTripCur);
+  }
+  if (rawBudget?.tripCurrency) {
+    pushTripCur(rawBudget.tripCurrency);
+  }
+  const tripCurrency = tripCurrencies[0] || '';
+
+  // Per-currency manual rate locks (migrates legacy manualRate to primary tripCurrency)
+  const manualRates = {};
+  if (rawBudget?.manualRates && typeof rawBudget.manualRates === 'object') {
+    Object.entries(rawBudget.manualRates).forEach(([k, v]) => {
+      const code = String(k || '').toUpperCase().trim();
+      const num = Number(v);
+      if (code && code !== homeCurrency && validCurMap[code] && Number.isFinite(num) && num > 0) {
+        manualRates[code] = num;
+      }
+    });
+  }
+  if (Number(rawBudget?.manualRate) > 0 && tripCurrency && !manualRates[tripCurrency]) {
+    manualRates[tripCurrency] = Number(rawBudget.manualRate);
+  }
+  const manualRate = (tripCurrency && manualRates[tripCurrency]) ? manualRates[tripCurrency] : null;
 
   const rawTravelers = Array.isArray(rawBudget?.travelers) && rawBudget.travelers.length > 0
     ? rawBudget.travelers.map((t, idx) => {
@@ -606,8 +690,10 @@ export function normalizeBudgetState(rawBudget, baseBudget) {
   const normalized = {
     homeCurrency,
     tripCurrency,
+    tripCurrencies,
     customCurrencies,
-    manualRate: Number(rawBudget?.manualRate) > 0 ? Number(rawBudget.manualRate) : null,
+    manualRate,
+    manualRates,
     foreignFeePct: Math.max(0, Math.min(15, Number(rawBudget?.foreignFeePct) || 0)),
     defaultTaxPct: Math.max(0, Math.min(30, Number(rawBudget?.defaultTaxPct) || 0)),
     defaultTipPct: Math.max(0, Math.min(40, Number(rawBudget?.defaultTipPct) || 0)),
@@ -671,11 +757,13 @@ export function getItemHomeTotals(item, budget = appStore.state?.budget) {
  * Full Budget Analytics:
  * - Blended Projection (Final + Remaining Estimated)
  * - Adults-Only Per-Person Calculation & Est. Share (Excludes Kids & Infants)
- * - Supports "For Traveler" tagging (including Kids & Infants) on Split All or Individual entries
+ * - Complete Traveler Breakdown (Includes ALL Travelers: Adults' shares + Kids/Infants' Direct spend)
  */
 export function getBudgetAnalytics(trip = appStore.state) {
   const budget = trip?.budget || normalizeBudgetState(null, null);
   const homeCur = budget.homeCurrency || 'USD';
+  const tripCurrencies = getActiveTripCurrencies(budget);
+  const tripCur = tripCurrencies[0] || '';
   const items = Array.isArray(budget.items) ? budget.items : [];
   const activeItems = items.filter((i) => !i.isExcluded);
   const travelers = Array.isArray(budget.travelers) ? budget.travelers : [];
@@ -751,7 +839,7 @@ export function getBudgetAnalytics(trip = appStore.state) {
 
   const payingIds = payingPool.map((t) => t.id);
 
-  // Track informational "Spent For" totals (e.g., Mylah's Toy $30) across all travelers
+  // Track Direct "For" spend across ALL travelers (especially Kids & Infants/Toddlers)
   const spentForByTraveler = new Map();
   travelers.forEach((t) => {
     spentForByTraveler.set(t.id, { traveler: t, totalForHome: 0, count: 0 });
@@ -819,6 +907,44 @@ export function getBudgetAnalytics(trip = appStore.state) {
     };
   });
 
+  const adultSplitById = new Map(travelerSplits.map((s) => [s.traveler.id, s]));
+
+  // Complete Spend Breakdown covering ALL travelers (Adults + Kids + Infants)
+  const allTravelerBreakdowns = travelers.map((t) => {
+    const forRec = spentForByTraveler.get(t.id) || { totalForHome: 0, count: 0 };
+    const isAdult = t.group === 'adult';
+    const adultSplit = adultSplitById.get(t.id) || null;
+
+    if (isAdult && adultSplit) {
+      return {
+        traveler: t,
+        isAdult: true,
+        displayAmount: adultSplit.totalShare,
+        directShare: adultSplit.directShare,
+        sharedPortion: adultSplit.sharedPortion,
+        customEstShare: adultSplit.customEstShare,
+        totalPaid: adultSplit.totalPaid,
+        netBalance: adultSplit.netBalance,
+        forTotalHome: forRec.totalForHome,
+        forCount: forRec.count
+      };
+    }
+
+    // Kids & Infants: show Direct spend that Adults used for them (not included in Est. Share or Settle Up)
+    return {
+      traveler: t,
+      isAdult: false,
+      displayAmount: forRec.totalForHome,
+      directShare: forRec.totalForHome,
+      sharedPortion: 0,
+      customEstShare: null,
+      totalPaid: 0,
+      netBalance: 0,
+      forTotalHome: forRec.totalForHome,
+      forCount: forRec.count
+    };
+  });
+
   const taggedForSummary = Array.from(spentForByTraveler.values())
     .filter((x) => x.totalForHome > 0)
     .sort((a, b) => b.totalForHome - a.totalForHome);
@@ -855,7 +981,8 @@ export function getBudgetAnalytics(trip = appStore.state) {
 
   return {
     homeCur,
-    tripCur: budget.tripCurrency || '',
+    tripCur,
+    tripCurrencies,
     estTotalHome,
     finTotalHome,
     projectedTotalHome,
@@ -870,6 +997,7 @@ export function getBudgetAnalytics(trip = appStore.state) {
     perPersonAvgHome,
     categoryBreakdown,
     travelerSplits,
+    allTravelerBreakdowns,
     taggedForSummary,
     settlements,
     trackedPaidTotal
@@ -1085,6 +1213,21 @@ export function setBudgetSourceFilter(filterKey) {
 }
 
 /**
+ * Helper: Format multi-currency conversion summary string (e.g. "≈ ¥138,000 · ≈ €846")
+ */
+function formatMultiTripConversions(homeAmount, tripCurrencies, budget, { compact = true, maxShown = 3 } = {}) {
+  if (!Array.isArray(tripCurrencies) || tripCurrencies.length === 0) return '';
+  const shown = tripCurrencies.slice(0, maxShown).map((code) => {
+    const val = convertHomeToCurrency(homeAmount, code, budget);
+    return val !== null ? `≈ ${formatMoney(val, code, { compact, budget })}` : '';
+  }).filter(Boolean);
+  if (tripCurrencies.length > maxShown) {
+    shown.push(`+${tripCurrencies.length - maxShown}`);
+  }
+  return shown.join(' · ');
+}
+
+/**
  * ============================================================================
  * LIVE TOTALS, BLENDED PROJECTION & HERO BUDGET PILL UPDATER
  * ============================================================================
@@ -1111,9 +1254,10 @@ export function updateRowDiffBadge(row) {
 
 export function updateBudgetTotals(animateFinal = false) {
   const analytics = getBudgetAnalytics(appStore.state);
+  const budget = appStore.state.budget;
   const {
     homeCur,
-    tripCur,
+    tripCurrencies,
     estTotalHome,
     finTotalHome,
     projectedTotalHome,
@@ -1167,11 +1311,11 @@ export function updateBudgetTotals(animateFinal = false) {
       : `${dayCount} day${dayCount === 1 ? '' : 's'}`;
   }
 
-  if (tripCur && tripCur !== homeCur) {
-    const estTrip = convertHomeToTripCurrency(estTotalHome, appStore.state.budget);
-    const finTrip = convertHomeToTripCurrency(finTotalHome, appStore.state.budget);
-    if (kpiTripEstEl && estTrip !== null) kpiTripEstEl.textContent = `≈ ${formatMoney(estTrip, tripCur)}`;
-    if (kpiTripFinEl && finTrip !== null) kpiTripFinEl.textContent = `≈ ${formatMoney(finTrip, tripCur)}`;
+  if (tripCurrencies.length > 0) {
+    const estConv = formatMultiTripConversions(estTotalHome, tripCurrencies, budget, { compact: tripCurrencies.length > 1, maxShown: 3 });
+    const finConv = formatMultiTripConversions(finTotalHome, tripCurrencies, budget, { compact: true, maxShown: 2 });
+    if (kpiTripEstEl && estConv) kpiTripEstEl.textContent = estConv;
+    if (kpiTripFinEl && finConv) kpiTripFinEl.textContent = finConv;
   }
 
   if (kpiDiffEl) {
@@ -1210,23 +1354,24 @@ function renderAutoSuggestBanner(budget) {
     return;
   }
 
-  const suggestion = detectSuggestedTripCurrency(appStore.state);
-  if (!suggestion) {
+  const suggestions = detectSuggestedTripCurrencies(appStore.state);
+  if (suggestions.length === 0) {
     banner.classList.add('hidden');
     return;
   }
 
-  const curMeta = getCurrencyMeta(suggestion.code);
+  const countryList = suggestions.map((s) => s.label).join(' & ');
+  const codeList = suggestions.map((s) => s.code).join(', ');
   banner.classList.remove('hidden');
   banner.innerHTML = `
     <div class="rounded-2xl bg-gradient-to-r from-sky-500/18 via-indigo-500/14 to-orange-500/16 border border-sky-400/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 animate-slideDown">
       <div class="flex items-center gap-2.5 text-xs text-white/90 min-w-0">
         <span class="text-sky-300 shrink-0">${ICONS.currency}</span>
-        <span>Traveling to <strong class="text-sky-200">${esc(suggestion.label)}</strong>? Enable live <strong class="text-white">${esc(curMeta.code)} (${esc(curMeta.symbol.trim())})</strong> conversion for this trip.</span>
+        <span>Traveling to <strong class="text-sky-200">${esc(countryList)}</strong>? Enable live <strong class="text-white">${esc(codeList)}</strong> conversion for this trip.</span>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <button type="button" id="applySuggestCurBtn" class="px-3 py-1 rounded-xl bg-sky-500/30 hover:bg-sky-500/45 border border-sky-300/50 text-xs font-semibold text-white transition-all cursor-pointer">
-          Enable ${esc(curMeta.code)}
+          Enable ${esc(codeList)}
         </button>
         <button type="button" id="dismissSuggestCurBtn" class="p-1 rounded-lg text-white/50 hover:text-white cursor-pointer" title="Dismiss">${ICONS.close}</button>
       </div>
@@ -1234,11 +1379,17 @@ function renderAutoSuggestBanner(budget) {
   `;
 
   document.getElementById('applySuggestCurBtn')?.addEventListener('click', () => {
-    budget.tripCurrency = suggestion.code;
+    const existing = getActiveTripCurrencies(budget);
+    const next = [...existing];
+    suggestions.forEach((s) => {
+      if (!next.includes(s.code)) next.push(s.code);
+    });
+    budget.tripCurrencies = next;
+    budget.tripCurrency = next[0] || '';
     renderBudget();
     refreshExchangeRates(true);
     scheduleCloudSave();
-    showToast(`Trip currency set to ${curMeta.code} (${curMeta.name})`);
+    showToast(`Added trip currenc${suggestions.length > 1 ? 'ies' : 'y'}: ${codeList}`);
   });
 
   document.getElementById('dismissSuggestCurBtn')?.addEventListener('click', () => {
@@ -1254,7 +1405,7 @@ function renderKpiStrip(analytics) {
   const budget = appStore.state.budget;
   const {
     homeCur,
-    tripCur,
+    tripCurrencies,
     estTotalHome,
     finTotalHome,
     projectedTotalHome,
@@ -1266,17 +1417,35 @@ function renderKpiStrip(analytics) {
     payingAdultCount
   } = analytics;
 
-  const tripMeta = tripCur ? getCurrencyMeta(tripCur, budget) : null;
-  const fxInfo = tripCur ? getEffectiveExchangeRate(homeCur, tripCur, budget) : null;
-
   const pctSpent = estTotalHome > 0 && itemsWithFinalCount > 0
     ? Math.min(100, Math.round((finTotalHome / estTotalHome) * 100))
     : 0;
   const isOver = itemsWithFinalCount > 0 && estTotalHome > 0 && finTotalHome > estTotalHome;
 
-  const estTrip = tripCur ? convertHomeToTripCurrency(estTotalHome, budget) : null;
-  const finTrip = tripCur ? convertHomeToTripCurrency(finTotalHome, budget) : null;
+  const estConvText = formatMultiTripConversions(estTotalHome, tripCurrencies, budget, { compact: tripCurrencies.length > 1, maxShown: 3 });
+  const finConvText = formatMultiTripConversions(finTotalHome, tripCurrencies, budget, { compact: true, maxShown: 2 });
   const adultBadgeText = `${payingAdultCount} Adult${payingAdultCount === 1 ? '' : 's'}`;
+
+  let fxTitleText = `${homeCur} Only`;
+  let fxSubText = 'Add 1 or more trip currencies';
+  let fxStatusBadge = 'Set ↗';
+
+  if (tripCurrencies.length === 1) {
+    const c = tripCurrencies[0];
+    const fxInfo = getEffectiveExchangeRate(homeCur, c, budget);
+    fxTitleText = `${homeCur} → ${c}`;
+    fxSubText = `1 ${homeCur} = ${fxInfo.rate >= 10 ? fxInfo.rate.toFixed(1) : fxInfo.rate.toFixed(3)} ${c}`;
+    fxStatusBadge = fxInfo.isManual ? 'Custom' : fxInfo.isLive ? 'Live' : 'Est.';
+  } else if (tripCurrencies.length > 1) {
+    const shownCodes = tripCurrencies.slice(0, 3).join(' · ');
+    fxTitleText = `${homeCur} → ${shownCodes}${tripCurrencies.length > 3 ? ` +${tripCurrencies.length - 3}` : ''}`;
+    fxSubText = tripCurrencies.slice(0, 2).map((c) => {
+      const fxInfo = getEffectiveExchangeRate(homeCur, c, budget);
+      return `${fxInfo.rate >= 10 ? fxInfo.rate.toFixed(0) : fxInfo.rate.toFixed(2)} ${c}`;
+    }).join(' · ');
+    const anyManual = tripCurrencies.some((c) => getEffectiveExchangeRate(homeCur, c, budget).isManual);
+    fxStatusBadge = anyManual ? `${tripCurrencies.length} FX · Mix` : `${tripCurrencies.length} Live`;
+  }
 
   grid.innerHTML = `
     <!-- KPI 1: Estimated Budget -->
@@ -1289,10 +1458,10 @@ function renderKpiStrip(analytics) {
         ${esc(formatMoney(estTotalHome, homeCur))}
       </div>
       <div class="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-white/55">
-        <span id="kpiTripEstConv" class="truncate tabular-nums ${estTrip !== null ? 'text-sky-200/85 font-medium' : ''}">
-          ${estTrip !== null ? `≈ ${esc(formatMoney(estTrip, tripCur))}` : `${budget.items.filter((i) => !i.isExcluded).length} active items`}
+        <span id="kpiTripEstConv" class="truncate tabular-nums ${estConvText ? 'text-sky-200/85 font-medium' : ''}" title="${esc(estConvText)}">
+          ${estConvText ? esc(estConvText) : `${budget.items.filter((i) => !i.isExcluded).length} active items`}
         </span>
-        ${budget.foreignFeePct > 0 && tripCur ? `<span class="text-[10px] text-amber-300/90 shrink-0">+${budget.foreignFeePct}% FX</span>` : ''}
+        ${budget.foreignFeePct > 0 && tripCurrencies.length > 0 ? `<span class="text-[10px] text-amber-300/90 shrink-0">+${budget.foreignFeePct}% FX</span>` : ''}
       </div>
     </div>
 
@@ -1311,7 +1480,7 @@ function renderKpiStrip(analytics) {
         </div>
         <div class="flex items-center justify-between gap-2">
           <span id="kpiBudgetDiff" class="text-[11px] text-white/50 truncate">Enter final costs to compare</span>
-          ${finTrip !== null ? `<span id="kpiTripFinConv" class="text-[10px] text-sky-200/80 tabular-nums shrink-0">≈ ${esc(formatMoney(finTrip, tripCur))}</span>` : ''}
+          ${finConvText ? `<span id="kpiTripFinConv" class="text-[10px] text-sky-200/80 tabular-nums truncate max-w-[140px]" title="${esc(finConvText)}">${esc(finConvText)}</span>` : ''}
         </div>
       </div>
     </div>
@@ -1337,7 +1506,7 @@ function renderKpiStrip(analytics) {
       </div>
     </div>
 
-    <!-- KPI 4: Live Currency & Custom FX Settings Card -->
+    <!-- KPI 4: Multi-Country Currency & FX Settings Card -->
     <button
       type="button"
       data-open-currency-settings="1"
@@ -1348,13 +1517,11 @@ function renderKpiStrip(analytics) {
         <span class="text-sky-300 group-hover/fx:rotate-180 transition-transform duration-500">${ICONS.currency}</span>
       </div>
       <div class="text-base sm:text-lg font-bold text-white tracking-tight mt-1.5 truncate">
-        ${tripMeta ? `${esc(homeCur)} → ${esc(tripCur)}` : `${esc(homeCur)} Only`}
+        ${esc(fxTitleText)}
       </div>
       <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-white/65 tabular-nums">
-        <span class="truncate">
-          ${fxInfo ? `1 ${homeCur} = ${fxInfo.rate >= 10 ? fxInfo.rate.toFixed(1) : fxInfo.rate.toFixed(3)} ${tripCur}` : 'Add or custom currency'}
-        </span>
-        <span class="text-[10px] font-semibold text-sky-300 shrink-0">${fxInfo?.isManual ? 'Custom' : fxInfo?.isLive ? 'Live' : 'Set ↗'}</span>
+        <span class="truncate">${esc(fxSubText)}</span>
+        <span class="text-[10px] font-semibold text-sky-300 shrink-0">${esc(fxStatusBadge)}</span>
       </div>
     </button>
   `;
@@ -1409,10 +1576,18 @@ function renderBudgetTabChrome(analytics) {
   const tabBar = document.getElementById('budgetTabBar');
   const activeTab = appStore.budgetActiveTab || 'expenses';
   const budget = appStore.state.budget;
+  const { homeCur, tripCurrencies } = analytics;
+
+  const splitBadge = tripCurrencies.length > 1
+    ? `${tripCurrencies.length} FX`
+    : tripCurrencies.length === 1
+      ? `${homeCur}↔${tripCurrencies[0]}`
+      : String(analytics.travelerCount);
+
   const tabs = [
     { key: 'expenses', label: 'Expenses', badge: String(budget.items.length) },
     { key: 'travelers', label: 'Travelers', badge: String(budget.travelers.length) },
-    { key: 'split', label: 'Split & FX', badge: budget.tripCurrency ? `${budget.homeCurrency}↔${budget.tripCurrency}` : String(analytics.settlements.length || analytics.payingAdultCount) }
+    { key: 'split', label: 'Split & FX', badge: splitBadge }
   ];
 
   if (tabBar) {
@@ -1452,6 +1627,7 @@ function renderExpensesTab(analytics) {
   const budget = state.budget;
   const homeCur = budget.homeCurrency || 'USD';
   const allCurrencies = getAllCurrencies(budget);
+  const activeTripCurs = getActiveTripCurrencies(budget);
   const travelers = Array.isArray(budget.travelers) ? budget.travelers : [];
   const adultTravelers = travelers.filter((t) => t.group === 'adult');
   const splitPool = adultTravelers.length > 0 ? adultTravelers : travelers;
@@ -1525,6 +1701,14 @@ function renderExpensesTab(analytics) {
     return;
   }
 
+  // Order inline currency select with Home + active Trip Currencies first
+  const priorityCodes = [homeCur, ...activeTripCurs].filter((c, i, a) => allCurrencies[c] && a.indexOf(c) === i);
+  const prioritySet = new Set(priorityCodes);
+  const orderedCurrencyList = [
+    ...priorityCodes.map((c) => allCurrencies[c]),
+    ...Object.values(allCurrencies).filter((c) => !prioritySet.has(c.code))
+  ];
+
   rContainer.innerHTML = visibleItems.map((item) => {
     const catKey = inferBudgetCategory(item);
     const catMeta = getCategoryMeta(catKey);
@@ -1569,11 +1753,10 @@ function renderExpensesTab(analytics) {
       </button>
     ` : '';
 
-    const currencySelectOptions = Object.values(allCurrencies)
+    const currencySelectOptions = orderedCurrencyList
       .map((c) => `<option value="${esc(c.code)}" class="bg-slate-900" ${c.code === itemCur ? 'selected' : ''}>${esc(c.code)} (${esc(c.symbol.trim())})</option>`)
       .join('');
 
-    // Cost Split Chips: Split All (Adults) OR Individual Adult
     const splitChipsHtml = splitPool.length > 0 ? `
       <div class="flex flex-wrap items-center gap-1.5" data-split-chip-group="${esc(item.id)}">
         <span class="text-[10px] font-semibold uppercase tracking-wider text-white/45 mr-0.5">Split:</span>
@@ -1598,7 +1781,6 @@ function renderExpensesTab(analytics) {
       </div>
     ` : '';
 
-    // Independent "For Traveler" Picker: ANY traveler (Adults, Kids, Infants — e.g. For Mylah's Toy)
     const forTravelerOptionsHtml = travelers.length > 0
       ? `<option value="" class="bg-slate-900">For: Any / All</option>` +
         travelers.map((t) => `<option value="${esc(t.id)}" class="bg-slate-900">For: ${esc(t.name)}</option>`).join('')
@@ -1615,7 +1797,6 @@ function renderExpensesTab(analytics) {
         class="group rounded-2xl border ${item.isExcluded ? 'border-rose-400/20 bg-black/25 opacity-60' : isExpanded ? 'border-sky-400/40 bg-white/[0.06] shadow-lg shadow-sky-950/30' : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.055] hover:border-white/20'} p-3 sm:p-3.5 transition-all duration-300 space-y-2.5"
       >
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <!-- Left: Unified Category Badge, Title, Source Sync Pill & Note -->
           <div class="flex items-start sm:items-center gap-3 min-w-0 flex-1">
             <span title="${esc(catMeta.label)}" class="cat-icon-badge ${esc(catMeta.anim || '')} w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 shadow-md ${catMeta.style}">
               ${ICONS[catMeta.icon] || ICONS.wallet}
@@ -1634,7 +1815,6 @@ function renderExpensesTab(analytics) {
             </div>
           </div>
 
-          <!-- Right: Estimated + Final Inputs + Actions -->
           <div class="flex flex-wrap sm:flex-nowrap items-center justify-between md:justify-end gap-2 shrink-0">
             <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 flex-1 sm:flex-none">
               <div>
@@ -1691,7 +1871,6 @@ function renderExpensesTab(analytics) {
           </div>
         </div>
 
-        <!-- Bottom Action Row: Final Details Split Drawer Toggle + Variance -->
         <div class="flex flex-wrap items-center justify-between gap-2 md:pl-13">
           <div class="flex flex-wrap items-center gap-2">
             <button
@@ -1711,7 +1890,6 @@ function renderExpensesTab(analytics) {
           <div data-diff-badge="${esc(item.id)}" class="shrink-0">${diffBadge}</div>
         </div>
 
-        <!-- Expandable Itemized Final Details & Per-Person Split Drawer -->
         ${isExpanded ? `
           <div class="mt-2 rounded-2xl bg-black/45 border border-sky-400/25 p-3 sm:p-3.5 space-y-3 animate-slideDown">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1771,7 +1949,6 @@ function renderExpensesTab(analytics) {
                 }).join('')}
             </div>
 
-            <!-- Fast Add Final Detail Form: Split All/Individual + For Any Traveler + Currency + Paid By -->
             <form data-add-entry-form="${esc(item.id)}" class="space-y-2.5 pt-1 border-t border-white/8">
               ${splitChipsHtml}
               <div class="flex flex-wrap items-center gap-1.5">
@@ -1908,7 +2085,6 @@ function renderExpensesTab(analytics) {
       const pickedAssigneeId = hiddenAssignee?.value || '';
       let forTravelerId = forSel?.value || '';
 
-      // If user typed a traveler's name (e.g. "Mylah's Toy") without selecting For dropdown, tag them gently
       if (!forTravelerId && rawDetail) {
         const low = rawDetail.toLowerCase();
         const matchedAny = travelers.find((t) => {
@@ -2146,7 +2322,6 @@ function renderTravelersTab(analytics) {
           </div>
         </div>
 
-        <!-- Bottom: ID/Passport Ready Toggle + Editable Est. Share (Adults Only) -->
         <div class="pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
@@ -2234,7 +2409,7 @@ function renderTravelersTab(analytics) {
 }
 
 /**
- * TAB 3: SPLIT & FX (Adults-Only Share Breakdown, "For Traveler" Tags, Settle-Up & Custom FX Calculator)
+ * TAB 3: SPLIT & FX (All Travelers Spend Breakdown [Adults + Kids/Infants Direct] + Multi-Country FX Calculator)
  */
 let quickCalcState = {
   amount: 100,
@@ -2249,64 +2424,78 @@ function renderSplitAndFxTab(analytics) {
   const fxEl = document.getElementById('budgetFxConverterContainer');
   const budget = appStore.state.budget;
   const allCurrencies = getAllCurrencies(budget);
-  const { homeCur, tripCur, travelerSplits, taggedForSummary, settlements, trackedPaidTotal } = analytics;
+  const { homeCur, tripCur, tripCurrencies, allTravelerBreakdowns, settlements, trackedPaidTotal } = analytics;
 
   if (splitEl) {
-    const maxShare = Math.max(1, ...travelerSplits.map((s) => s.totalShare));
-    const cardsHtml = travelerSplits.map((s) => {
-      const tc = TRAVELER_COLORS[s.traveler.color] || TRAVELER_COLORS.sky;
-      const barPct = Math.max(4, Math.round((s.totalShare / maxShare) * 100));
-      const tripEq = tripCur ? convertHomeToTripCurrency(s.totalShare, budget) : null;
-      const isCustom = s.customEstShare !== null;
+    const maxDisplay = Math.max(1, ...allTravelerBreakdowns.map((s) => s.displayAmount));
 
+    const cardsHtml = allTravelerBreakdowns.map((s) => {
+      const tc = TRAVELER_COLORS[s.traveler.color] || TRAVELER_COLORS.sky;
+      const grpMeta = TRAVELER_GROUPS[s.traveler.group] || TRAVELER_GROUPS.adult;
+      const barPct = s.displayAmount > 0 ? Math.max(4, Math.round((s.displayAmount / maxDisplay) * 100)) : 0;
+      const convText = formatMultiTripConversions(s.displayAmount, tripCurrencies, budget, { compact: true, maxShown: 2 });
+
+      if (s.isAdult) {
+        const isCustom = s.customEstShare !== null;
+        return `
+          <div class="rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full ${tc.dot} shrink-0"></span>
+                <span class="text-sm font-bold text-white truncate">${esc(s.traveler.name)}</span>
+                <span class="px-1.5 py-0.2 rounded-full border text-[9px] font-bold uppercase ${grpMeta.badge}">${esc(grpMeta.label)}</span>
+                ${isCustom ? `<span class="px-1.5 py-0.2 rounded-full bg-sky-500/18 border border-sky-400/35 text-[9px] font-bold text-sky-200">Custom</span>` : ''}
+              </div>
+              <div class="text-right tabular-nums shrink-0">
+                <span class="text-sm font-bold text-white">${esc(formatMoney(s.displayAmount, homeCur))}</span>
+                ${convText && s.displayAmount > 0 ? `<span class="block text-[10px] text-sky-300/80">${esc(convText)}</span>` : ''}
+              </div>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+              <div class="h-full rounded-full bg-gradient-to-r ${tc.avatar} transition-all duration-500" style="width: ${barPct}%;"></div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/55 tabular-nums">
+              <span>Direct: <strong class="text-white/80">${esc(formatMoney(s.directShare, homeCur))}</strong> · Shared: <strong class="text-white/80">${esc(formatMoney(s.sharedPortion, homeCur))}</strong>${s.forTotalHome > 0 ? ` · For ${esc(s.traveler.name)}: <strong class="text-orange-200">${esc(formatMoney(s.forTotalHome, homeCur))}</strong>` : ''}</span>
+              ${s.totalPaid > 0 ? `<span class="text-emerald-300 font-semibold">Paid: ${esc(formatMoney(s.totalPaid, homeCur))}</span>` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      // Kids & Infants/Toddlers Card: Shows Direct spend used for them by Adults
       return `
-        <div class="rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2">
+        <div class="rounded-2xl bg-black/25 border border-dashed border-white/14 p-3.5 space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5 min-w-0">
               <span class="w-2.5 h-2.5 rounded-full ${tc.dot} shrink-0"></span>
               <span class="text-sm font-bold text-white truncate">${esc(s.traveler.name)}</span>
-              <span class="text-[10px] text-white/45 uppercase">${esc(s.traveler.group)}</span>
-              ${isCustom ? `<span class="px-1.5 py-0.2 rounded-full bg-sky-500/18 border border-sky-400/35 text-[9px] font-bold text-sky-200">Custom</span>` : ''}
+              <span class="px-1.5 py-0.2 rounded-full border text-[9px] font-bold uppercase ${grpMeta.badge}">${esc(grpMeta.label)}</span>
+              <span class="px-1.5 py-0.2 rounded-full bg-white/8 border border-white/12 text-[9px] font-semibold text-white/65">Direct Only</span>
             </div>
             <div class="text-right tabular-nums shrink-0">
-              <span class="text-sm font-bold text-white">${esc(formatMoney(s.totalShare, homeCur))}</span>
-              ${tripEq !== null ? `<span class="block text-[10px] text-sky-300/80">≈ ${esc(formatMoney(tripEq, tripCur))}</span>` : ''}
+              <span class="text-sm font-bold ${s.displayAmount > 0 ? 'text-orange-200' : 'text-white/50'}">${esc(formatMoney(s.displayAmount, homeCur))}</span>
+              ${convText && s.displayAmount > 0 ? `<span class="block text-[10px] text-sky-300/80">${esc(convText)}</span>` : ''}
             </div>
           </div>
           <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
             <div class="h-full rounded-full bg-gradient-to-r ${tc.avatar} transition-all duration-500" style="width: ${barPct}%;"></div>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/55 tabular-nums">
-            <span>Direct: <strong class="text-white/80">${esc(formatMoney(s.directShare, homeCur))}</strong> · Shared: <strong class="text-white/80">${esc(formatMoney(s.sharedPortion, homeCur))}</strong></span>
-            ${s.totalPaid > 0 ? `<span class="text-emerald-300 font-semibold">Paid: ${esc(formatMoney(s.totalPaid, homeCur))}</span>` : ''}
+            <span>
+              ${s.forCount > 0
+                ? `Direct: <strong class="text-white/85">${esc(formatMoney(s.forTotalHome, homeCur))}</strong> (${s.forCount} item${s.forCount === 1 ? '' : 's'}) · Paid by Adults`
+                : `No direct items yet — tag "For: ${esc(s.traveler.name)}" in Final Details`}
+            </span>
+            <span class="text-white/40">Excluded from Est. Share</span>
           </div>
         </div>
       `;
     }).join('');
 
-    const taggedForHtml = taggedForSummary.length > 0
-      ? `
-        <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-3.5 space-y-2">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-white/55">Tagged Items By Traveler ("For")</div>
-          <div class="flex flex-wrap gap-1.5">
-            ${taggedForSummary.map((item) => {
-              const tc = TRAVELER_COLORS[item.traveler.color] || TRAVELER_COLORS.rose;
-              return `
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold tabular-nums ${tc.chip}">
-                  <span>For ${esc(item.traveler.name)}</span>
-                  <span class="text-white font-bold">${esc(formatMoney(item.totalForHome, homeCur))}</span>
-                </span>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `
-      : '';
-
     const settleHtml = settlements.length > 0
       ? `
         <div class="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-3.5 space-y-2">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Suggested Settle Up</div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Suggested Settle Up (Adults)</div>
           <div class="space-y-1.5">
             ${settlements.map((st) => `
               <div class="flex items-center justify-between gap-2 text-xs text-white">
@@ -2329,12 +2518,11 @@ function renderSplitAndFxTab(analytics) {
       <div class="space-y-3">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <h4 class="text-sm font-bold text-white">Adult Spend Breakdown</h4>
-            <p class="text-[11px] text-white/55">Kids &amp; Infants are excluded from Est. Share and split cleanly across Adults.</p>
+            <h4 class="text-sm font-bold text-white">Spend Breakdown</h4>
+            <p class="text-[11px] text-white/55">Shows Adult shares plus Direct items tagged for Kids &amp; Infants.</p>
           </div>
         </div>
         <div class="space-y-2.5">${cardsHtml}</div>
-        ${taggedForHtml}
         ${settleHtml}
       </div>
     `;
@@ -2358,6 +2546,28 @@ function renderSplitAndFxTab(analytics) {
     const feeMult = (defaultFrom !== defaultTo && budget.foreignFeePct > 0) ? (1 + budget.foreignFeePct / 100) : 1;
     const converted = withTaxTip * fxData.rate * feeMult;
 
+    const quickPairChipsHtml = tripCurrencies.length > 0
+      ? `
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-white/45 mr-0.5">Trip FX:</span>
+          ${tripCurrencies.map((code) => {
+            const active = defaultFrom === code && defaultTo === homeCur;
+            return `
+              <button
+                type="button"
+                data-fx-quick-pair="${esc(code)}"
+                class="px-2.5 py-0.5 rounded-full border text-[10px] font-semibold cursor-pointer transition-all ${
+                  active
+                    ? 'bg-sky-500/28 border-sky-300/60 text-white shadow-sm'
+                    : 'bg-black/35 border-white/12 text-white/70 hover:text-white hover:bg-white/12'
+                }"
+              >${esc(code)} → ${esc(homeCur)}</button>
+            `;
+          }).join('')}
+        </div>
+      `
+      : '';
+
     fxEl.innerHTML = `
       <div class="rounded-2xl bg-gradient-to-br from-white/[0.05] to-sky-500/[0.06] border border-white/15 p-3.5 sm:p-4 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2378,6 +2588,8 @@ function renderSplitAndFxTab(analytics) {
             </button>
           </div>
         </div>
+
+        ${quickPairChipsHtml}
 
         <!-- Amount + Currency Swap -->
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
@@ -2450,6 +2662,14 @@ function renderSplitAndFxTab(analytics) {
       </div>
     `;
 
+    fxEl.querySelectorAll('[data-fx-quick-pair]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        quickCalcState.fromCur = btn.dataset.fxQuickPair;
+        quickCalcState.toCur = homeCur;
+        renderSplitAndFxTab(analytics);
+      });
+    });
+
     document.getElementById('fxRefreshRatesBtn')?.addEventListener('click', async () => {
       showToast('Refreshing live exchange rates…');
       await refreshExchangeRates(true);
@@ -2516,8 +2736,13 @@ export function renderBudget() {
   const pillBtn = document.getElementById('budgetCurrencyPillBtn');
   if (pillBtn) {
     const h = getCurrencyMeta(analytics.homeCur, state.budget);
-    const t = analytics.tripCur ? getCurrencyMeta(analytics.tripCur, state.budget) : null;
-    pillBtn.innerHTML = `<span>${esc(h.code)}${t ? ` → ${esc(t.code)}` : ''}</span>`;
+    const tc = analytics.tripCurrencies;
+    let label = h.code;
+    if (tc.length > 0) {
+      const shown = tc.slice(0, 2).join(' · ');
+      label = `${h.code} → ${shown}${tc.length > 2 ? ` +${tc.length - 2}` : ''}`;
+    }
+    pillBtn.innerHTML = `<span>${esc(label)}</span>`;
   }
 
   renderAutoSuggestBanner(state.budget);
@@ -2538,7 +2763,8 @@ export function openBudgetModal(itemId = null) {
   const state = appStore.state;
   const budget = state.budget;
   const homeCur = budget.homeCurrency || 'USD';
-  const defaultCur = budget.tripCurrency || homeCur;
+  const activeTripCurs = getActiveTripCurrencies(budget);
+  const defaultCur = activeTripCurs[0] || homeCur;
   const allCurrencies = getAllCurrencies(budget);
   const travelers = Array.isArray(budget.travelers) ? budget.travelers : [];
   const adultTravelers = travelers.filter((t) => t.group === 'adult');
@@ -2587,6 +2813,13 @@ export function openBudgetModal(itemId = null) {
 
   const paidByOptionsHtml = `<option value="" class="bg-slate-900">Not tracked</option>` +
     splitPool.map((t) => `<option value="${esc(t.id)}" class="bg-slate-900" ${selectedPaidBy === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
+
+  const priorityCodes = [homeCur, ...activeTripCurs].filter((c, i, a) => allCurrencies[c] && a.indexOf(c) === i);
+  const prioritySet = new Set(priorityCodes);
+  const orderedCurrencies = [
+    ...priorityCodes.map((c) => allCurrencies[c]),
+    ...Object.values(allCurrencies).filter((c) => !prioritySet.has(c.code))
+  ];
 
   openModal({
     title: existing ? 'Edit Budget Expense' : 'Add Budget Expense',
@@ -2673,7 +2906,7 @@ export function openBudgetModal(itemId = null) {
             <div class="flex items-center gap-1.5">
               <input id="bNewEntryAmount" type="number" min="0" step="0.01" placeholder="Amount" class="flex-1 rounded-xl border border-sky-400/25 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-right text-sky-100 placeholder:text-white/30 focus:outline-none tabular-nums" />
               <select id="bNewEntryCur" class="w-24 rounded-xl border border-white/15 bg-black/45 px-2 py-2 text-xs font-semibold text-white cursor-pointer">
-                ${Object.values(allCurrencies).map((c) => `<option value="${esc(c.code)}" class="bg-slate-900" ${c.code === selectedCurrency ? 'selected' : ''}>${esc(c.code)}</option>`).join('')}
+                ${orderedCurrencies.map((c) => `<option value="${esc(c.code)}" class="bg-slate-900" ${c.code === selectedCurrency ? 'selected' : ''}>${esc(c.code)}</option>`).join('')}
               </select>
               <button id="bAddEntryBtn" type="button" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-sky-500 hover:from-orange-400 hover:to-sky-400 text-white text-xs font-semibold shadow-md cursor-pointer shrink-0">+ Add</button>
             </div>
@@ -3074,7 +3307,7 @@ export function openTravelerModal(travelerId = null, defaultGroup = 'adult') {
 
 /**
  * ============================================================================
- * MODAL 3: CURRENCY SETTINGS + ADD / MANAGE CUSTOM CURRENCIES
+ * MODAL 3: MULTI-COUNTRY CURRENCY SETTINGS + ADD / MANAGE CUSTOM CURRENCIES
  * ============================================================================
  */
 export function openCurrencySettingsModal() {
@@ -3082,10 +3315,80 @@ export function openCurrencySettingsModal() {
   if (!Array.isArray(budget.customCurrencies)) budget.customCurrencies = [];
   const inp = 'w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:outline-none focus:ring-2 focus:ring-sky-400/40';
 
+  // Local draft so adding/removing trip currencies feels instant while Cancel cleanly discards unsaved changes
+  let draftHomeCur = budget.homeCurrency || 'USD';
+  let draftTripCurrencies = [...getActiveTripCurrencies(budget)];
+  let draftManualRates = { ...(budget.manualRates || {}) };
+  let draftFeePct = Number(budget.foreignFeePct) || 0;
+
+  const syncDraftFromDom = () => {
+    const homeEl = document.getElementById('fxHomeCur');
+    const feeEl = document.getElementById('fxFeePct');
+    if (homeEl?.value) {
+      draftHomeCur = homeEl.value;
+      draftTripCurrencies = draftTripCurrencies.filter((c) => c !== draftHomeCur);
+    }
+    if (feeEl) {
+      draftFeePct = Math.max(0, Math.min(15, Number(feeEl.value) || 0));
+    }
+    document.querySelectorAll('[data-trip-cur-rate]').forEach((rateInp) => {
+      const code = rateInp.dataset.tripCurRate;
+      const val = rateInp.value.trim();
+      if (val !== '' && Number(val) > 0) draftManualRates[code] = Number(val);
+      else delete draftManualRates[code];
+    });
+  };
+
   const renderModal = () => {
-    const liveInfo = budget.tripCurrency
-      ? getEffectiveExchangeRate(budget.homeCurrency, budget.tripCurrency, { ...budget, manualRate: null })
-      : null;
+    const allCurrencies = getAllCurrencies(budget);
+    const availableToAdd = Object.values(allCurrencies).filter(
+      (c) => c.code !== draftHomeCur && !draftTripCurrencies.includes(c.code)
+    );
+
+    const activeTripRowsHtml = draftTripCurrencies.length === 0
+      ? `<div class="rounded-xl border border-dashed border-white/12 bg-black/25 px-3 py-3 text-center text-[11px] text-white/45">No destination currencies added yet. Add 1 or more countries below for multi-country trips.</div>`
+      : draftTripCurrencies.map((code) => {
+          const meta = getCurrencyMeta(code, budget);
+          const liveRateInfo = getEffectiveExchangeRate(draftHomeCur, code, {
+            ...budget,
+            homeCurrency: draftHomeCur,
+            manualRates: {},
+            manualRate: null
+          });
+          const lockedVal = draftManualRates[code] || '';
+          return `
+            <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl bg-black/45 border border-white/12 px-3 py-2">
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold text-white flex items-center gap-1.5">
+                  <span>${esc(meta.code)}</span>
+                  <span class="text-sky-300">(${esc(meta.symbol.trim())})</span>
+                  <span class="font-normal text-white/65 truncate">— ${esc(meta.name)}</span>
+                </div>
+                <div class="text-[10px] text-white/45 tabular-nums">
+                  Live: 1 ${esc(draftHomeCur)} = ${liveRateInfo.rate >= 10 ? liveRateInfo.rate.toFixed(2) : liveRateInfo.rate.toFixed(4)} ${esc(code)}
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input
+                  type="number"
+                  step="0.0001"
+                  min="0"
+                  data-trip-cur-rate="${esc(code)}"
+                  value="${lockedVal}"
+                  placeholder="Lock rate"
+                  title="Optional: lock your exact cash/card exchange rate for ${esc(code)} per 1 ${esc(draftHomeCur)}"
+                  class="w-24 rounded-lg border border-white/15 bg-black/50 px-2 py-1 text-[11px] text-right text-sky-100 placeholder:text-white/30 tabular-nums focus:outline-none focus:ring-1 focus:ring-sky-400/50"
+                />
+                <button
+                  type="button"
+                  data-remove-trip-cur="${esc(code)}"
+                  title="Remove ${esc(code)} from trip"
+                  class="p-1.5 rounded-lg text-white/45 hover:text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                >${ICONS.close}</button>
+              </div>
+            </div>
+          `;
+        }).join('');
 
     const customListHtml = budget.customCurrencies.length === 0
       ? `<p class="text-[11px] text-white/45">No custom currencies added yet. Add any world or custom currency below (e.g. MMK, MYR, IDR, TRY).</p>`
@@ -3098,48 +3401,63 @@ export function openCurrencySettingsModal() {
                 <span class="font-normal text-white/70 truncate">— ${esc(c.name)}</span>
               </div>
               <div class="text-[10px] text-white/50 tabular-nums">
-                ${c.ratePerHome ? `Custom rate: 1 ${esc(budget.homeCurrency)} = ${c.ratePerHome} ${esc(c.code)}` : 'Auto live FX rate (if ISO code)'}
+                ${c.ratePerHome ? `Custom rate: 1 ${esc(draftHomeCur)} = ${c.ratePerHome} ${esc(c.code)}` : 'Auto live FX rate (if ISO code)'}
                 · ${c.decimals} decimal${c.decimals === 1 ? '' : 's'}
               </div>
             </div>
-            <button type="button" data-del-custom-cur="${esc(c.code)}" title="Remove currency" class="p-1.5 rounded-lg text-white/45 hover:text-rose-300 hover:bg-rose-500/20 cursor-pointer shrink-0">
+            <button type="button" data-del-custom-cur="${esc(c.code)}" title="Delete custom currency" class="p-1.5 rounded-lg text-white/45 hover:text-rose-300 hover:bg-rose-500/20 cursor-pointer shrink-0">
               ${ICONS.trash}
             </button>
           </div>
         `).join('');
 
     openModal({
-      title: 'Currency & International FX Settings',
+      title: 'Currency & Multi-Country FX Settings',
       bodyHtml: `
         <div class="space-y-4">
+          <!-- Home Currency & Foreign Card Fee -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-white/65 mb-1">Home Currency (Main Totals)</label>
-              <select id="fxHomeCur" class="${inp} text-xs">${getSupportedCurrencyOptionsHtml(budget.homeCurrency || 'USD', { budget })}</select>
+              <select id="fxHomeCur" class="${inp} text-xs">${getSupportedCurrencyOptionsHtml(draftHomeCur, { budget, groupTripFirst: false })}</select>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-sky-300/90 mb-1">Destination / Trip Currency</label>
-              <select id="fxTripCur" class="${inp} text-xs">${getSupportedCurrencyOptionsHtml(budget.tripCurrency || '', { includeNoneLabel: 'None (Same as Home)', budget })}</select>
-            </div>
-          </div>
-
-          <div class="rounded-2xl bg-black/35 border border-white/12 p-3.5 space-y-3">
-            <div>
-              <label class="block text-xs font-semibold text-white/70 mb-1">Manual Exchange Rate Lock <span class="text-white/40 font-normal">(Optional · overrides live rate)</span></label>
-              <input id="fxManualRate" type="number" step="0.0001" min="0" placeholder="${liveInfo ? `Live: ${liveInfo.rate.toFixed(4)} per 1 ${budget.homeCurrency}` : 'Leave empty to use live central bank rate'}" value="${budget.manualRate || ''}" class="${inp} tabular-nums" />
-              <p class="text-[11px] text-white/45 mt-1">Example: if you exchanged cash at 1 USD = 150 JPY, enter <strong>150</strong>.</p>
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-white/70 mb-1">Foreign Transaction Card Fee (%)</label>
-              <div class="flex items-center gap-2">
-                <input id="fxFeePct" type="number" step="0.5" min="0" max="15" value="${budget.foreignFeePct || 0}" class="${inp} w-28 tabular-nums" />
-                <div class="flex flex-wrap gap-1.5">
+              <label class="block text-xs font-semibold text-white/65 mb-1">Foreign Card Fee (%)</label>
+              <div class="flex items-center gap-1.5">
+                <input id="fxFeePct" type="number" step="0.5" min="0" max="15" value="${draftFeePct}" class="${inp} py-2 text-xs w-20 tabular-nums" />
+                <div class="flex flex-wrap gap-1">
                   ${[0, 1, 2.5, 3].map((f) => `
-                    <button type="button" data-quick-fee="${f}" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-sky-500/25 border border-white/15 text-xs font-semibold text-white cursor-pointer">${f}%</button>
+                    <button type="button" data-quick-fee="${f}" class="px-2 py-1.5 rounded-xl bg-white/10 hover:bg-sky-500/25 border border-white/15 text-[11px] font-semibold text-white cursor-pointer">${f}%</button>
                   `).join('')}
                 </div>
               </div>
+            </div>
+          </div>
+
+          <!-- Multiple Destination / Trip Currencies -->
+          <div class="rounded-2xl bg-black/35 border border-white/14 p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-bold text-sky-200">Destination / Trip Currencies (${draftTripCurrencies.length})</div>
+                <p class="text-[11px] text-white/50 mt-0.5">Add multiple currencies when visiting more than one country in one trip.</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <select id="fxAddTripCurSelect" class="${inp} py-2 text-xs flex-1">
+                ${availableToAdd.length === 0
+                  ? `<option value="" class="bg-slate-900">All listed currencies added</option>`
+                  : `<option value="" class="bg-slate-900">Select a country currency to add…</option>` +
+                    availableToAdd.map((c) => `<option value="${esc(c.code)}" class="bg-slate-900">${esc(c.code)} (${esc(c.symbol.trim())}) — ${esc(c.name)}${c.isCustom ? ' ★' : ''}</option>`).join('')
+                }
+              </select>
+              <button id="fxAddTripCurBtn" type="button" class="px-3.5 py-2 rounded-xl bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/45 text-xs font-semibold text-white cursor-pointer shrink-0">
+                + Add
+              </button>
+            </div>
+
+            <div class="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
+              ${activeTripRowsHtml}
             </div>
           </div>
 
@@ -3170,7 +3488,7 @@ export function openCurrencySettingsModal() {
 
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
               <div class="sm:col-span-6">
-                <label class="block text-[10px] font-semibold text-white/60 mb-1">Rate per 1 ${esc(budget.homeCurrency)} <span class="text-white/40 font-normal">(Optional)</span></label>
+                <label class="block text-[10px] font-semibold text-white/60 mb-1">Rate per 1 ${esc(draftHomeCur)} <span class="text-white/40 font-normal">(Optional)</span></label>
                 <input id="newCurRate" type="number" step="0.0001" min="0" placeholder="Leave blank for live FX" class="${inp} py-2 text-xs tabular-nums" />
               </div>
               <div class="sm:col-span-3">
@@ -3197,36 +3515,70 @@ export function openCurrencySettingsModal() {
           label: 'Save Currency Settings',
           variant: 'primary',
           onClick: async () => {
-            const homeCurrency = document.getElementById('fxHomeCur').value || 'USD';
-            const rawTrip = document.getElementById('fxTripCur').value || '';
-            const tripCurrency = rawTrip && rawTrip !== homeCurrency ? rawTrip : '';
-            const manualRaw = document.getElementById('fxManualRate').value.trim();
-            const manualRate = manualRaw !== '' && Number(manualRaw) > 0 ? Number(manualRaw) : null;
-            const foreignFeePct = Math.max(0, Math.min(15, Number(document.getElementById('fxFeePct').value) || 0));
+            syncDraftFromDom();
 
-            budget.homeCurrency = homeCurrency;
-            budget.tripCurrency = tripCurrency;
-            budget.manualRate = manualRate;
-            budget.foreignFeePct = foreignFeePct;
+            // Also include any currency currently picked in the dropdown even if user forgot to click "+ Add"
+            const pendingPick = document.getElementById('fxAddTripCurSelect')?.value || '';
+            if (pendingPick && pendingPick !== draftHomeCur && !draftTripCurrencies.includes(pendingPick)) {
+              draftTripCurrencies.push(pendingPick);
+            }
+
+            budget.homeCurrency = draftHomeCur;
+            budget.tripCurrencies = draftTripCurrencies.filter((c) => c !== draftHomeCur);
+            budget.tripCurrency = budget.tripCurrencies[0] || '';
+            budget.manualRates = { ...draftManualRates };
+            budget.manualRate = (budget.tripCurrency && budget.manualRates[budget.tripCurrency]) || null;
+            budget.foreignFeePct = draftFeePct;
 
             closeModal();
             renderBudget();
             scheduleCloudSave();
             await refreshExchangeRates(true);
-            showToast(tripCurrency ? `Currency set to ${homeCurrency} → ${tripCurrency}` : `Home currency set to ${homeCurrency}`);
+            showToast(
+              budget.tripCurrencies.length > 0
+                ? `Currencies saved: ${budget.homeCurrency} → ${budget.tripCurrencies.join(', ')}`
+                : `Home currency set to ${budget.homeCurrency}`
+            );
           }
         }
       ]
+    });
+
+    document.getElementById('fxHomeCur')?.addEventListener('change', () => {
+      syncDraftFromDom();
+      renderModal();
     });
 
     document.querySelectorAll('[data-quick-fee]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const inpEl = document.getElementById('fxFeePct');
         if (inpEl) inpEl.value = btn.dataset.quickFee;
+        draftFeePct = Number(btn.dataset.quickFee) || 0;
+      });
+    });
+
+    document.getElementById('fxAddTripCurBtn')?.addEventListener('click', () => {
+      syncDraftFromDom();
+      const picked = document.getElementById('fxAddTripCurSelect')?.value || '';
+      if (!picked) return showToast('Select a currency to add', 'error');
+      if (!draftTripCurrencies.includes(picked) && picked !== draftHomeCur) {
+        draftTripCurrencies.push(picked);
+      }
+      renderModal();
+    });
+
+    document.querySelectorAll('[data-remove-trip-cur]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        syncDraftFromDom();
+        const rem = btn.dataset.removeTripCur;
+        draftTripCurrencies = draftTripCurrencies.filter((c) => c !== rem);
+        delete draftManualRates[rem];
+        renderModal();
       });
     });
 
     document.getElementById('addCustomCurBtn')?.addEventListener('click', async () => {
+      syncDraftFromDom();
       const code = String(document.getElementById('newCurCode')?.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
       if (code.length < 2) {
         return showToast('Enter a currency code (e.g. MMK, MYR, IDR)', 'error');
@@ -3243,12 +3595,14 @@ export function openCurrencySettingsModal() {
       budget.customCurrencies = budget.customCurrencies.filter((c) => c.code !== sanitized.code);
       budget.customCurrencies.push(sanitized);
 
-      if (!budget.tripCurrency && sanitized.code !== budget.homeCurrency) {
-        budget.tripCurrency = sanitized.code;
+      if (sanitized.code !== draftHomeCur && !draftTripCurrencies.includes(sanitized.code)) {
+        draftTripCurrencies.push(sanitized.code);
+      }
+      if (sanitized.ratePerHome) {
+        draftManualRates[sanitized.code] = sanitized.ratePerHome;
       }
 
       scheduleCloudSave();
-      renderBudget();
       await refreshExchangeRates(false);
       showToast(`Added currency ${sanitized.code} (${sanitized.name})`);
       renderModal();
@@ -3256,10 +3610,14 @@ export function openCurrencySettingsModal() {
 
     document.querySelectorAll('[data-del-custom-cur]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        syncDraftFromDom();
         const delCode = btn.dataset.delCustomCur;
         budget.customCurrencies = budget.customCurrencies.filter((c) => c.code !== delCode);
-        if (budget.tripCurrency === delCode) budget.tripCurrency = '';
-        if (budget.homeCurrency === delCode) budget.homeCurrency = 'USD';
+        draftTripCurrencies = draftTripCurrencies.filter((c) => c !== delCode);
+        delete draftManualRates[delCode];
+        if (draftHomeCur === delCode) draftHomeCur = 'USD';
+        if (budget.tripCurrency === delCode) budget.tripCurrency = draftTripCurrencies[0] || '';
+        budget.tripCurrencies = [...draftTripCurrencies];
         scheduleCloudSave();
         renderBudget();
         showToast(`Removed currency ${delCode}`);

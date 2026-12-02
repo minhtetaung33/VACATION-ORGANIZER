@@ -41,7 +41,7 @@ import {
   formatMoney,
   getItemHomeTotals,
   getBudgetAnalytics,
-  convertHomeToTripCurrency,
+  convertHomeToCurrency,
   renderBudget
 } from './trip-budget-estimator.js';
 
@@ -695,7 +695,7 @@ export function renderAll() {
 
 /**
  * ============================================================================
- * GLASSMORPHISM SPATIAL PDF ENGINE (Custom Currencies, For Tags & Adults-Only Shares)
+ * GLASSMORPHISM SPATIAL PDF ENGINE (Multi-Country FX, All Travelers & Direct Spend)
  * ============================================================================
  */
 function loadImageForCanvas(url, timeoutMs = 4500) {
@@ -960,10 +960,12 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
   const tripStats = analyzeTripTimeline(state);
   const budgetAnalytics = getBudgetAnalytics(state);
   const homeCur = budgetAnalytics.homeCur;
-  const tripCur = budgetAnalytics.tripCur;
+  const activeTripCurs = Array.isArray(budgetAnalytics.tripCurrencies) ? budgetAnalytics.tripCurrencies : [];
   const travelers = Array.isArray(budget.travelers) ? budget.travelers : [];
   const travelerById = new Map(travelers.map((t) => [t.id, t]));
-  const adultSplitById = new Map(budgetAnalytics.travelerSplits.map((s) => [s.traveler.id, s]));
+  const allBreakdowns = Array.isArray(budgetAnalytics.allTravelerBreakdowns)
+    ? budgetAnalytics.allTravelerBreakdowns
+    : [];
 
   const activeDay = state.days[appStore.activeCarouselIndex] || state.days[0];
   const themeKey = resolveSceneForDay(activeDay);
@@ -1508,7 +1510,7 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
     const subCount = Array.isArray(it.finalEntries) ? it.finalEntries.length : 0;
     return sum + (it.note ? 28 : 20) + (subCount * 12);
   }, 0);
-  const extraFooterH = (budgetAnalytics.hasBlendedProjection ? 15 : 0) + (tripCur ? 16 : 0);
+  const extraFooterH = (budgetAnalytics.hasBlendedProjection ? 15 : 0) + (activeTripCurs.length * 14);
   const totalBudgetCardH = budgetHeaderH + estimatedRowsH + 56 + extraFooterH;
 
   if (y + totalBudgetCardH <= pageH - 46) {
@@ -1530,7 +1532,8 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.2);
   doc.setTextColor(56, 189, 248);
-  doc.text(pdfSafeText(`BUDGET ESTIMATOR • ${homeCur}${tripCur ? ` -> ${tripCur}` : ''}`), margin + 18, y + 18);
+  const curHeaderSuffix = activeTripCurs.length > 0 ? ` -> ${activeTripCurs.join(', ')}` : '';
+  doc.text(pdfSafeText(`BUDGET ESTIMATOR • ${homeCur}${curHeaderSuffix}`), margin + 18, y + 18, { maxWidth: contentW - 220 });
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
@@ -1641,7 +1644,7 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
     y += rowH;
   });
 
-  ensureSpace(78);
+  ensureSpace(64 + extraFooterH);
   setPdfAlpha(doc, 0.22);
   doc.setDrawColor(255, 255, 255);
   doc.line(margin + 18, y, margin + contentW - 18, y);
@@ -1673,42 +1676,43 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
     );
   }
 
-  if (tripCur && tripCur !== homeCur) {
-    const estTrip = convertHomeToTripCurrency(budgetAnalytics.estTotalHome, budget);
-    const finTrip = convertHomeToTripCurrency(budgetAnalytics.finTotalHome, budget);
-    y += 15;
+  activeTripCurs.forEach((code) => {
+    const estTrip = convertHomeToCurrency(budgetAnalytics.estTotalHome, code, budget);
+    const finTrip = convertHomeToCurrency(budgetAnalytics.finTotalHome, code, budget);
+    if (estTrip === null) return;
+    ensureSpace(16);
+    y += 14;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(186, 230, 253);
     doc.text(
-      pdfSafeText(`Trip Currency (${tripCur}): Est. ~ ${pdfSafeMoney(estTrip, tripCur, budget)}   •   Final ~ ${pdfSafeMoney(finTrip, tripCur, budget)}`),
+      pdfSafeText(`Trip Currency (${code}): Est. ~ ${pdfSafeMoney(estTrip, code, budget)}   •   Final ~ ${pdfSafeMoney(finTrip || 0, code, budget)}`),
       margin + 18,
       y
     );
-  }
+  });
 
   y += 24;
 
-  // ==================== TRAVELERS, ADDRESSES & ADULTS-ONLY EST. SHARES CARD ====================
-  if (travelers.length > 0) {
-    const travelerRows = travelers.map((trv) => {
-      const isAdult = trv.group === 'adult';
-      const adultSplit = isAdult ? adultSplitById.get(trv.id) : null;
+  // ==================== ALL TRAVELERS ROSTER & SPEND BREAKDOWN CARD ====================
+  if (allBreakdowns.length > 0) {
+    const travelerRows = allBreakdowns.map((b) => {
+      const trv = b.traveler;
       const addrLine = trv.address ? pdfSafeText(`Address: ${trv.address}`) : '';
       const metaParts = [
         trv.dietary ? `Dietary: ${trv.dietary}` : '',
         trv.gearNeeds ? `Needs: ${trv.gearNeeds}` : '',
         trv.loyalty || '',
-        trv.docReady ? 'ID Ready' : ''
+        trv.docReady ? 'ID Ready' : '',
+        b.isAdult && b.forTotalHome > 0 ? `Direct For ${trv.name}: ${pdfSafeMoney(b.forTotalHome, homeCur, budget)}` : ''
       ].filter(Boolean);
       const metaLine = metaParts.length ? pdfSafeText(metaParts.join(' • ')) : '';
       const rowH = 16 + (addrLine ? 10.5 : 0) + (metaLine ? 10.5 : 0) + (addrLine || metaLine ? 3 : 0);
-      return { trv, isAdult, adultSplit, addrLine, metaLine, rowH };
+      return { b, trv, addrLine, metaLine, rowH };
     });
 
-    const taggedForH = budgetAnalytics.taggedForSummary.length > 0 ? 18 : 0;
     const settlementsH = budgetAnalytics.settlements.length > 0 ? (8 + budgetAnalytics.settlements.length * 13) : 0;
-    const splitCardH = 34 + travelerRows.reduce((acc, r) => acc + r.rowH, 0) + taggedForH + settlementsH;
+    const splitCardH = 34 + travelerRows.reduce((acc, r) => acc + r.rowH, 0) + settlementsH;
     ensureSpace(Math.min(splitCardH + 12, pageH - 110));
 
     drawGlassCard(doc, margin, y, contentW, Math.min(splitCardH, pageH - y - 44), 14, {
@@ -1721,10 +1725,10 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.2);
     doc.setTextColor(56, 189, 248);
-    doc.text('TRAVELER ROSTER, ADDRESSES & ADULT SHARES', margin + 18, y + 16);
+    doc.text('TRAVELER ROSTER, ADDRESSES & SPEND BREAKDOWN', margin + 18, y + 16);
 
     let sy = y + 32;
-    travelerRows.forEach(({ trv, isAdult, adultSplit, addrLine, metaLine, rowH }) => {
+    travelerRows.forEach(({ b, trv, addrLine, metaLine, rowH }) => {
       if (sy + rowH > pageH - 46) {
         doc.addPage();
         paintPageBackdrop(false);
@@ -1736,13 +1740,27 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
       doc.setTextColor(255, 255, 255);
       doc.text(pdfSafeText(`${trv.name} (${trv.group.toUpperCase()})`), margin + 18, sy);
 
-      // Show Est. Share for Adults only (omitted for Kids & Infants)
-      if (isAdult && adultSplit) {
-        const customTag = adultSplit.customEstShare !== null ? ' (Custom)' : '';
+      if (b.isAdult) {
+        const customTag = b.customEstShare !== null ? ' (Custom)' : '';
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8.5);
         doc.setTextColor(125, 211, 252);
-        doc.text(pdfSafeText(`${pdfSafeMoney(adultSplit.totalShare, homeCur, budget)}${customTag}`), margin + contentW - 18, sy, { align: 'right' });
+        doc.text(pdfSafeText(`${pdfSafeMoney(b.displayAmount, homeCur, budget)}${customTag}`), margin + contentW - 18, sy, { align: 'right' });
+      } else if (b.forTotalHome > 0) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        doc.setTextColor(253, 186, 116);
+        doc.text(
+          pdfSafeText(`Direct: ${pdfSafeMoney(b.forTotalHome, homeCur, budget)} (Paid by Adults)`),
+          margin + contentW - 18,
+          sy,
+          { align: 'right' }
+        );
+      } else {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.6);
+        doc.setTextColor(148, 163, 184);
+        doc.text('Direct Only (No Est. Share)', margin + contentW - 18, sy, { align: 'right' });
       }
 
       let lineY = sy + 10.5;
@@ -1762,22 +1780,6 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
 
       sy += rowH;
     });
-
-    if (budgetAnalytics.taggedForSummary.length > 0) {
-      if (sy + 18 > pageH - 46) {
-        doc.addPage();
-        paintPageBackdrop(false);
-        sy = 68;
-      }
-      const taggedLine = budgetAnalytics.taggedForSummary
-        .map((x) => `${x.traveler.name}: ${pdfSafeMoney(x.totalForHome, homeCur, budget)}`)
-        .join('  •  ');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.6);
-      doc.setTextColor(253, 186, 116);
-      doc.text(pdfSafeText(`Tagged For: ${taggedLine}`), margin + 18, sy + 4, { maxWidth: contentW - 36 });
-      sy += 16;
-    }
 
     if (budgetAnalytics.settlements.length > 0) {
       sy += 4;

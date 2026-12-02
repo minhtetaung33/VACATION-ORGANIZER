@@ -88,6 +88,8 @@ export const TRAVELER_GROUPS = {
   infant: { label: 'Infant', sub: 'Under 3', badge: 'bg-rose-500/18 border-rose-400/35 text-rose-200' }
 };
 
+const VALID_CUSTOM_DECIMALS = [0, 2, 3, 4];
+
 const FX_CACHE_KEY = 'tripos_fx_cache_v1';
 const FX_CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 
@@ -131,7 +133,8 @@ function sanitizeCustomCurrency(raw) {
   const rawSymbol = String(raw?.symbol || code).trim().slice(0, 6);
   const symbol = rawSymbol.length > 2 && !rawSymbol.endsWith(' ') ? `${rawSymbol} ` : (rawSymbol || `${code} `);
   const name = String(raw?.name || `${code} Currency`).trim().slice(0, 40) || code;
-  const decimals = Number(raw?.decimals) === 0 ? 0 : 2;
+  const rawDec = Number(raw?.decimals);
+  const decimals = VALID_CUSTOM_DECIMALS.includes(rawDec) ? rawDec : 2;
   const rateRaw = raw?.ratePerHome;
   const ratePerHome = rateRaw !== null && rateRaw !== '' && rateRaw !== undefined && Number(rateRaw) > 0
     ? Number(rateRaw)
@@ -1701,7 +1704,6 @@ function renderExpensesTab(analytics) {
     return;
   }
 
-  // Order inline currency select with Home + active Trip Currencies first
   const priorityCodes = [homeCur, ...activeTripCurs].filter((c, i, a) => allCurrencies[c] && a.indexOf(c) === i);
   const prioritySet = new Set(priorityCodes);
   const orderedCurrencyList = [
@@ -1825,7 +1827,7 @@ function renderExpensesTab(analytics) {
                     type="number"
                     inputmode="decimal"
                     min="0"
-                    step="1"
+                    step="any"
                     value="${estVal}"
                     data-budget-est="${esc(item.id)}"
                     aria-label="Estimated cost for ${esc(item.label)}"
@@ -1851,7 +1853,7 @@ function renderExpensesTab(analytics) {
                       type="number"
                       inputmode="decimal"
                       min="0"
-                      step="1"
+                      step="any"
                       placeholder="—"
                       value="${hasFinal ? finVal : ''}"
                       data-budget-final="${esc(item.id)}"
@@ -1971,7 +1973,7 @@ function renderExpensesTab(analytics) {
                     inputmode="decimal"
                     name="amount"
                     min="0"
-                    step="0.01"
+                    step="any"
                     placeholder="0.00"
                     class="w-full rounded-xl border border-sky-400/25 bg-sky-500/10 pl-7 pr-2 py-1.5 text-xs font-semibold text-right text-sky-100 placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-sky-400/50 tabular-nums"
                   />
@@ -2345,7 +2347,7 @@ function renderTravelersTab(analytics) {
                   type="number"
                   inputmode="decimal"
                   min="0"
-                  step="0.01"
+                  step="any"
                   placeholder="0.00"
                   value="${hasCustomShare ? Number(trv.estShare) : ''}"
                   data-trv-est-share="${esc(trv.id)}"
@@ -2462,7 +2464,6 @@ function renderSplitAndFxTab(analytics) {
         `;
       }
 
-      // Kids & Infants/Toddlers Card: Shows Direct spend used for them by Adults
       return `
         <div class="rounded-2xl bg-black/25 border border-dashed border-white/14 p-3.5 space-y-2">
           <div class="flex items-center justify-between gap-2">
@@ -2595,7 +2596,7 @@ function renderSplitAndFxTab(analytics) {
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
           <div class="sm:col-span-4">
             <label class="block text-[10px] font-bold uppercase tracking-wider text-white/50 mb-1">Price / Bill</label>
-            <input id="fxCalcAmount" type="number" inputmode="decimal" min="0" step="0.01" value="${baseAmt}" class="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-sm font-bold text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-400/40" />
+            <input id="fxCalcAmount" type="number" inputmode="decimal" min="0" step="any" value="${baseAmt}" class="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-sm font-bold text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-400/40" />
           </div>
           <div class="sm:col-span-3">
             <label class="block text-[10px] font-bold uppercase tracking-wider text-white/50 mb-1">From</label>
@@ -2866,7 +2867,7 @@ export function openBudgetModal(itemId = null) {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label class="block text-xs font-semibold text-white/65 mb-1">Estimated Cost</label>
-            <input id="bEst" type="number" min="0" step="0.01" value="${existing ? (Number(existing.estimated) || 0) : 100}" class="${inp} tabular-nums" />
+            <input id="bEst" type="number" min="0" step="any" value="${existing ? (Number(existing.estimated) || 0) : 100}" class="${inp} tabular-nums" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-white/65 mb-1">Paid By <span class="text-white/40 font-normal">(Optional)</span></label>
@@ -2904,7 +2905,7 @@ export function openBudgetModal(itemId = null) {
               <select id="bNewEntryForTraveler" class="rounded-xl border border-rose-400/25 bg-black/45 px-2.5 py-2 text-xs text-white cursor-pointer">${forOptionsHtml}</select>
             </div>
             <div class="flex items-center gap-1.5">
-              <input id="bNewEntryAmount" type="number" min="0" step="0.01" placeholder="Amount" class="flex-1 rounded-xl border border-sky-400/25 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-right text-sky-100 placeholder:text-white/30 focus:outline-none tabular-nums" />
+              <input id="bNewEntryAmount" type="number" min="0" step="any" placeholder="Amount" class="flex-1 rounded-xl border border-sky-400/25 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-right text-sky-100 placeholder:text-white/30 focus:outline-none tabular-nums" />
               <select id="bNewEntryCur" class="w-24 rounded-xl border border-white/15 bg-black/45 px-2 py-2 text-xs font-semibold text-white cursor-pointer">
                 ${orderedCurrencies.map((c) => `<option value="${esc(c.code)}" class="bg-slate-900" ${c.code === selectedCurrency ? 'selected' : ''}>${esc(c.code)}</option>`).join('')}
               </select>
@@ -3175,7 +3176,7 @@ export function openTravelerModal(travelerId = null, defaultGroup = 'adult') {
             <label class="block text-xs font-semibold text-sky-300/90 mb-1">Est. Share (${esc(homeCur)})</label>
             <div class="relative">
               <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-sky-300/75">${esc(curSym)}</span>
-              <input id="tEstShare" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" value="${initEstShare}" class="${inp} pl-7 text-right tabular-nums border-sky-400/30" />
+              <input id="tEstShare" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00" value="${initEstShare}" class="${inp} pl-7 text-right tabular-nums border-sky-400/30" />
             </div>
           </div>
         </div>
@@ -3313,9 +3314,9 @@ export function openTravelerModal(travelerId = null, defaultGroup = 'adult') {
 export function openCurrencySettingsModal() {
   const budget = appStore.state.budget;
   if (!Array.isArray(budget.customCurrencies)) budget.customCurrencies = [];
-  const inp = 'w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:outline-none focus:ring-2 focus:ring-sky-400/40';
+  const fieldCls = 'w-full h-10 rounded-xl border border-white/15 bg-black/45 px-3 text-xs text-white placeholder:text-white/35 focus:outline-none focus:ring-2 focus:ring-sky-400/40 transition-all';
+  const compactFieldCls = 'w-full h-[38px] rounded-xl border border-white/15 bg-black/45 px-3 text-xs text-white placeholder:text-white/35 focus:outline-none focus:ring-2 focus:ring-sky-400/40 transition-all';
 
-  // Local draft so adding/removing trip currencies feels instant while Cancel cleanly discards unsaved changes
   let draftHomeCur = budget.homeCurrency || 'USD';
   let draftTripCurrencies = [...getActiveTripCurrencies(budget)];
   let draftManualRates = { ...(budget.manualRates || {}) };
@@ -3371,19 +3372,19 @@ export function openCurrencySettingsModal() {
               <div class="flex items-center gap-1.5 shrink-0">
                 <input
                   type="number"
-                  step="0.0001"
+                  step="any"
                   min="0"
                   data-trip-cur-rate="${esc(code)}"
                   value="${lockedVal}"
                   placeholder="Lock rate"
                   title="Optional: lock your exact cash/card exchange rate for ${esc(code)} per 1 ${esc(draftHomeCur)}"
-                  class="w-24 rounded-lg border border-white/15 bg-black/50 px-2 py-1 text-[11px] text-right text-sky-100 placeholder:text-white/30 tabular-nums focus:outline-none focus:ring-1 focus:ring-sky-400/50"
+                  class="w-24 h-8 rounded-lg border border-white/15 bg-black/50 px-2 text-[11px] text-right text-sky-100 placeholder:text-white/30 tabular-nums focus:outline-none focus:ring-1 focus:ring-sky-400/50"
                 />
                 <button
                   type="button"
                   data-remove-trip-cur="${esc(code)}"
                   title="Remove ${esc(code)} from trip"
-                  class="p-1.5 rounded-lg text-white/45 hover:text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                  class="w-8 h-8 rounded-lg flex items-center justify-center text-white/45 hover:text-rose-300 hover:bg-rose-500/20 cursor-pointer"
                 >${ICONS.close}</button>
               </div>
             </div>
@@ -3391,7 +3392,7 @@ export function openCurrencySettingsModal() {
         }).join('');
 
     const customListHtml = budget.customCurrencies.length === 0
-      ? `<p class="text-[11px] text-white/45">No custom currencies added yet. Add any world or custom currency below (e.g. MMK, MYR, IDR, TRY).</p>`
+      ? `<p class="text-[11px] text-white/45 leading-relaxed">No custom currencies added yet. Add any world or custom currency above (e.g. MMK, MYR, IDR, KWD).</p>`
       : budget.customCurrencies.map((c) => `
           <div class="flex items-center justify-between gap-2 rounded-xl bg-black/40 border border-white/10 px-3 py-2">
             <div class="min-w-0">
@@ -3411,47 +3412,76 @@ export function openCurrencySettingsModal() {
           </div>
         `).join('');
 
+    const feePresets = [0, 1, 2.5, 3];
+
     openModal({
       title: 'Currency & Multi-Country FX Settings',
       bodyHtml: `
         <div class="space-y-4">
-          <!-- Home Currency & Foreign Card Fee -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Section 1: Home Currency & Foreign Card Fee (Clean Aligned Stacked Card) -->
+          <div class="rounded-2xl bg-black/35 border border-white/14 p-3.5 space-y-3.5">
             <div>
-              <label class="block text-xs font-semibold text-white/65 mb-1">Home Currency (Main Totals)</label>
-              <select id="fxHomeCur" class="${inp} text-xs">${getSupportedCurrencyOptionsHtml(draftHomeCur, { budget, groupTripFirst: false })}</select>
+              <label for="fxHomeCur" class="block text-xs font-bold text-white/85 mb-1.5">Home Currency <span class="font-normal text-white/45">(Main Totals)</span></label>
+              <select id="fxHomeCur" class="${fieldCls} font-semibold cursor-pointer">
+                ${getSupportedCurrencyOptionsHtml(draftHomeCur, { budget, groupTripFirst: false })}
+              </select>
             </div>
-            <div>
-              <label class="block text-xs font-semibold text-white/65 mb-1">Foreign Card Fee (%)</label>
-              <div class="flex items-center gap-1.5">
-                <input id="fxFeePct" type="number" step="0.5" min="0" max="15" value="${draftFeePct}" class="${inp} py-2 text-xs w-20 tabular-nums" />
-                <div class="flex flex-wrap gap-1">
-                  ${[0, 1, 2.5, 3].map((f) => `
-                    <button type="button" data-quick-fee="${f}" class="px-2 py-1.5 rounded-xl bg-white/10 hover:bg-sky-500/25 border border-white/15 text-[11px] font-semibold text-white cursor-pointer">${f}%</button>
-                  `).join('')}
+
+            <div class="pt-3 border-t border-white/10">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <label for="fxFeePct" class="text-xs font-bold text-white/85">Foreign Card Fee</label>
+                <span class="text-[10px] text-white/45">Applied to foreign-currency items</span>
+              </div>
+              <div class="grid grid-cols-12 gap-2 items-center">
+                <div class="col-span-4 relative">
+                  <input
+                    id="fxFeePct"
+                    type="number"
+                    inputmode="decimal"
+                    step="0.5"
+                    min="0"
+                    max="15"
+                    value="${draftFeePct}"
+                    class="${fieldCls} pr-7 text-right font-bold tabular-nums"
+                  />
+                  <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-white/45">%</span>
+                </div>
+                <div class="col-span-8 grid grid-cols-4 gap-1.5">
+                  ${feePresets.map((f) => {
+                    const isActive = Math.abs(Number(draftFeePct) - f) < 0.001;
+                    return `
+                      <button
+                        type="button"
+                        data-quick-fee="${f}"
+                        class="h-10 rounded-xl border text-xs font-semibold tabular-nums transition-all cursor-pointer ${
+                          isActive
+                            ? 'bg-sky-500/25 border-sky-400/60 text-sky-100 shadow-sm'
+                            : 'bg-white/[0.06] hover:bg-white/15 border-white/12 text-white/75 hover:text-white'
+                        }"
+                      >${f}%</button>
+                    `;
+                  }).join('')}
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Multiple Destination / Trip Currencies -->
+          <!-- Section 2: Multiple Destination / Trip Currencies -->
           <div class="rounded-2xl bg-black/35 border border-white/14 p-3.5 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <div class="text-xs font-bold text-sky-200">Destination / Trip Currencies (${draftTripCurrencies.length})</div>
-                <p class="text-[11px] text-white/50 mt-0.5">Add multiple currencies when visiting more than one country in one trip.</p>
-              </div>
+            <div>
+              <div class="text-xs font-bold text-sky-200">Destination / Trip Currencies (${draftTripCurrencies.length})</div>
+              <p class="text-[11px] text-white/50 mt-0.5">Add multiple currencies when visiting more than one country in one trip.</p>
             </div>
 
             <div class="flex items-center gap-2">
-              <select id="fxAddTripCurSelect" class="${inp} py-2 text-xs flex-1">
+              <select id="fxAddTripCurSelect" class="${compactFieldCls} flex-1 cursor-pointer">
                 ${availableToAdd.length === 0
                   ? `<option value="" class="bg-slate-900">All listed currencies added</option>`
                   : `<option value="" class="bg-slate-900">Select a country currency to add…</option>` +
                     availableToAdd.map((c) => `<option value="${esc(c.code)}" class="bg-slate-900">${esc(c.code)} (${esc(c.symbol.trim())}) — ${esc(c.name)}${c.isCustom ? ' ★' : ''}</option>`).join('')
                 }
               </select>
-              <button id="fxAddTripCurBtn" type="button" class="px-3.5 py-2 rounded-xl bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/45 text-xs font-semibold text-white cursor-pointer shrink-0">
+              <button id="fxAddTripCurBtn" type="button" class="h-[38px] px-4 rounded-xl bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/45 text-xs font-semibold text-white cursor-pointer shrink-0 transition-all">
                 + Add
               </button>
             </div>
@@ -3461,7 +3491,7 @@ export function openCurrencySettingsModal() {
             </div>
           </div>
 
-          <!-- Add New / Custom Currency Builder -->
+          <!-- Section 3: Add New / Custom Currency Builder -->
           <div class="rounded-2xl border border-sky-400/25 bg-sky-500/[0.06] p-3.5 space-y-3">
             <div>
               <div class="text-xs font-bold text-sky-200 flex items-center gap-1.5">
@@ -3471,35 +3501,37 @@ export function openCurrencySettingsModal() {
               <p class="text-[11px] text-white/50 mt-0.5">Add any missing world currency (auto-fetches live rate) or set your own custom exchange rate.</p>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div>
-                <label class="block text-[10px] font-semibold text-white/60 mb-1">Code</label>
-                <input id="newCurCode" maxlength="6" placeholder="e.g. MMK" class="${inp} py-2 text-xs uppercase font-bold" />
+            <div class="grid grid-cols-12 gap-2">
+              <div class="col-span-6 sm:col-span-3">
+                <label for="newCurCode" class="block text-[10px] font-semibold text-white/60 mb-1">Code</label>
+                <input id="newCurCode" maxlength="6" placeholder="MMK" class="${compactFieldCls} uppercase font-bold" />
               </div>
-              <div>
-                <label class="block text-[10px] font-semibold text-white/60 mb-1">Symbol</label>
-                <input id="newCurSymbol" maxlength="6" placeholder="e.g. K, RM" class="${inp} py-2 text-xs" />
+              <div class="col-span-6 sm:col-span-3">
+                <label for="newCurSymbol" class="block text-[10px] font-semibold text-white/60 mb-1">Symbol</label>
+                <input id="newCurSymbol" maxlength="6" placeholder="K, RM" class="${compactFieldCls}" />
               </div>
-              <div class="col-span-2">
-                <label class="block text-[10px] font-semibold text-white/60 mb-1">Currency Name</label>
-                <input id="newCurName" placeholder="e.g. Myanmar Kyat, Malaysian Ringgit" class="${inp} py-2 text-xs" />
+              <div class="col-span-12 sm:col-span-6">
+                <label for="newCurName" class="block text-[10px] font-semibold text-white/60 mb-1">Currency Name</label>
+                <input id="newCurName" placeholder="e.g. Myanmar Kyat, Ringgit" class="${compactFieldCls}" />
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-              <div class="sm:col-span-6">
-                <label class="block text-[10px] font-semibold text-white/60 mb-1">Rate per 1 ${esc(draftHomeCur)} <span class="text-white/40 font-normal">(Optional)</span></label>
-                <input id="newCurRate" type="number" step="0.0001" min="0" placeholder="Leave blank for live FX" class="${inp} py-2 text-xs tabular-nums" />
+            <div class="grid grid-cols-12 gap-2 items-end">
+              <div class="col-span-12 sm:col-span-5">
+                <label for="newCurRate" class="block text-[10px] font-semibold text-white/60 mb-1">Rate per 1 ${esc(draftHomeCur)} <span class="text-white/40 font-normal">(Optional)</span></label>
+                <input id="newCurRate" type="number" step="any" min="0" placeholder="Leave blank for live FX" class="${compactFieldCls} tabular-nums" />
               </div>
-              <div class="sm:col-span-3">
-                <label class="block text-[10px] font-semibold text-white/60 mb-1">Decimals</label>
-                <select id="newCurDecimals" class="${inp} py-2 text-xs">
-                  <option value="2" class="bg-slate-900">2 (0.00)</option>
+              <div class="col-span-7 sm:col-span-4">
+                <label for="newCurDecimals" class="block text-[10px] font-semibold text-white/60 mb-1">Decimals</label>
+                <select id="newCurDecimals" class="${compactFieldCls} cursor-pointer">
                   <option value="0" class="bg-slate-900">0 (Whole)</option>
+                  <option value="2" class="bg-slate-900" selected>2 (0.00)</option>
+                  <option value="3" class="bg-slate-900">3 (0.000)</option>
+                  <option value="4" class="bg-slate-900">4 (0.0000)</option>
                 </select>
               </div>
-              <div class="sm:col-span-3">
-                <button id="addCustomCurBtn" type="button" class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-orange-500 to-sky-500 hover:from-orange-400 hover:to-sky-400 text-white text-xs font-semibold shadow-md cursor-pointer">
+              <div class="col-span-5 sm:col-span-3">
+                <button id="addCustomCurBtn" type="button" class="w-full h-[38px] px-3 rounded-xl bg-gradient-to-r from-orange-500 to-sky-500 hover:from-orange-400 hover:to-sky-400 text-white text-xs font-semibold shadow-md cursor-pointer transition-all">
                   + Add
                 </button>
               </div>
@@ -3517,7 +3549,6 @@ export function openCurrencySettingsModal() {
           onClick: async () => {
             syncDraftFromDom();
 
-            // Also include any currency currently picked in the dropdown even if user forgot to click "+ Add"
             const pendingPick = document.getElementById('fxAddTripCurSelect')?.value || '';
             if (pendingPick && pendingPick !== draftHomeCur && !draftTripCurrencies.includes(pendingPick)) {
               draftTripCurrencies.push(pendingPick);
@@ -3544,16 +3575,35 @@ export function openCurrencySettingsModal() {
       ]
     });
 
+    const refreshFeePresetHighlights = (currentFee) => {
+      document.querySelectorAll('[data-quick-fee]').forEach((b) => {
+        const val = Number(b.dataset.quickFee);
+        const active = Math.abs(currentFee - val) < 0.001;
+        b.className = `h-10 rounded-xl border text-xs font-semibold tabular-nums transition-all cursor-pointer ${
+          active
+            ? 'bg-sky-500/25 border-sky-400/60 text-sky-100 shadow-sm'
+            : 'bg-white/[0.06] hover:bg-white/15 border-white/12 text-white/75 hover:text-white'
+        }`;
+      });
+    };
+
     document.getElementById('fxHomeCur')?.addEventListener('change', () => {
       syncDraftFromDom();
       renderModal();
     });
 
+    document.getElementById('fxFeePct')?.addEventListener('input', (e) => {
+      draftFeePct = Math.max(0, Math.min(15, Number(e.target.value) || 0));
+      refreshFeePresetHighlights(draftFeePct);
+    });
+
     document.querySelectorAll('[data-quick-fee]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        const val = Number(btn.dataset.quickFee) || 0;
         const inpEl = document.getElementById('fxFeePct');
-        if (inpEl) inpEl.value = btn.dataset.quickFee;
-        draftFeePct = Number(btn.dataset.quickFee) || 0;
+        if (inpEl) inpEl.value = val;
+        draftFeePct = val;
+        refreshFeePresetHighlights(val);
       });
     });
 
@@ -3585,7 +3635,8 @@ export function openCurrencySettingsModal() {
       }
       const symbol = document.getElementById('newCurSymbol')?.value.trim() || code;
       const name = document.getElementById('newCurName')?.value.trim() || `${code} Currency`;
-      const decimals = Number(document.getElementById('newCurDecimals')?.value) === 0 ? 0 : 2;
+      const rawDec = Number(document.getElementById('newCurDecimals')?.value);
+      const decimals = VALID_CUSTOM_DECIMALS.includes(rawDec) ? rawDec : 2;
       const rateRaw = document.getElementById('newCurRate')?.value.trim() || '';
       const ratePerHome = rateRaw !== '' && Number(rateRaw) > 0 ? Number(rateRaw) : null;
 

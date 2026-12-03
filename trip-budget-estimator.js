@@ -66,12 +66,12 @@ const DESTINATION_CURRENCY_HINTS = [
 ];
 
 export const TRAVELER_COLORS = {
-  sky: { label: 'Sky', chip: 'bg-sky-500/20 border-sky-400/45 text-sky-200', avatar: 'from-sky-400 to-blue-500', dot: 'bg-sky-400' },
-  orange: { label: 'Sunset', chip: 'bg-orange-500/20 border-orange-400/45 text-orange-200', avatar: 'from-orange-400 to-amber-500', dot: 'bg-orange-400' },
-  emerald: { label: 'Mint', chip: 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200', avatar: 'from-emerald-400 to-teal-500', dot: 'bg-emerald-400' },
-  rose: { label: 'Rose', chip: 'bg-rose-500/20 border-rose-400/45 text-rose-200', avatar: 'from-rose-400 to-pink-500', dot: 'bg-rose-400' },
-  violet: { label: 'Violet', chip: 'bg-violet-500/20 border-violet-400/45 text-violet-200', avatar: 'from-violet-400 to-fuchsia-500', dot: 'bg-violet-400' },
-  amber: { label: 'Gold', chip: 'bg-amber-500/20 border-amber-400/45 text-amber-200', avatar: 'from-amber-400 to-yellow-500', dot: 'bg-amber-400' }
+  sky: { label: 'Sky', chip: 'bg-sky-500/20 border-sky-400/45 text-sky-200', avatar: 'from-sky-400 to-blue-500', ring: 'border-sky-300/65', dot: 'bg-sky-400' },
+  orange: { label: 'Sunset', chip: 'bg-orange-500/20 border-orange-400/45 text-orange-200', avatar: 'from-orange-400 to-amber-500', ring: 'border-orange-300/65', dot: 'bg-orange-400' },
+  emerald: { label: 'Mint', chip: 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200', avatar: 'from-emerald-400 to-teal-500', ring: 'border-emerald-300/65', dot: 'bg-emerald-400' },
+  rose: { label: 'Rose', chip: 'bg-rose-500/20 border-rose-400/45 text-rose-200', avatar: 'from-rose-400 to-pink-500', ring: 'border-rose-300/65', dot: 'bg-rose-400' },
+  violet: { label: 'Violet', chip: 'bg-violet-500/20 border-violet-400/45 text-violet-200', avatar: 'from-violet-400 to-fuchsia-500', ring: 'border-violet-300/65', dot: 'bg-violet-400' },
+  amber: { label: 'Gold', chip: 'bg-amber-500/20 border-amber-400/45 text-amber-200', avatar: 'from-amber-400 to-yellow-500', ring: 'border-amber-300/65', dot: 'bg-amber-400' }
 };
 
 export const TRAVELER_GROUPS = {
@@ -79,6 +79,292 @@ export const TRAVELER_GROUPS = {
   kid: { label: 'Kid', sub: '3–17 yrs', badge: 'bg-amber-500/18 border-amber-400/35 text-amber-200' },
   infant: { label: 'Infant', sub: 'Under 3', badge: 'bg-rose-500/18 border-rose-400/35 text-rose-200' }
 };
+
+/**
+ * ============================================================================
+ * 12 CUTE KAWAII TRAVELER AVATARS (Paired with Badge Colors Everywhere)
+ * ============================================================================
+ */
+export const TRAVELER_AVATARS = {
+  bear: {
+    key: 'bear',
+    label: 'Honey Bear',
+    svg: `<svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
+      <circle cx="10.2" cy="11.2" r="4.3" fill="#b46934"/>
+      <circle cx="25.8" cy="11.2" r="4.3" fill="#b46934"/>
+      <circle cx="10.2" cy="11.2" r="2.2" fill="#f5cfa0"/>
+      <circle cx="25.8" cy="11.2" r="2.2" fill="#f5cfa0"/>
+      <ellipse cx="18" cy="20.4" rx="11.4" ry="10.4" fill="#c97d42"/>
+      <path d="M12.5 12.2c3-1.4 8-1.4 11 0" stroke="rgba(255,255,255,0.28)" stroke-width="1.3" stroke-linecap="round"/>
+      <ellipse cx="18" cy="23.2" rx="5.2" ry="3.8" fill="#fae3c6"/>
+      <circle cx="13.4" cy="19.1" r="1.55" fill="#1e1b24"/>
+      <circle cx="22.6" cy="19.1" r="1.55" fill="#1e1b24"/>
+      <circle cx="13.95" cy="18.55" r="0.52" fill="#ffffff"/>
+      <circle cx="23.15" cy="18.55" r="0.52" fill="#ffffff"/>
+      <ellipse cx="10.5" cy="21.8" rx="1.9" ry="1.1" fill="#fb7185" fill-opacity="0.5"/>
+      <ellipse cx="25.5" cy="21.8" rx="1.9" ry="1.1" fill="#fb7185" fill-opacity="0.5"/>
+      <ellipse cx="18" cy="21.5" rx="1.65" ry="1.15" fill="#451a03"/>
+      <path d="M16.2 23.6c.9.9 2.7.9 3.6 0" stroke="#451a03" stroke-width="1.3" stroke-linecap="round"/>
+    </svg>`
+  },
+  cat: {
+    key: 'cat',
+    label: 'Mochi Cat',
+    svg: `<svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
+      <path d="M8.5 16.5 9.8 7.5 16.2 12.5Z" fill="#fff3e6" stroke="#f3d2b3" stroke-width="0.9" stroke-linejoin="round"/>
+      <path d="M27.5 16.5 26.2 7.5 19.8 12.5Z" fill="#fff3e6" stroke="#f3d2b3" stroke-width="0.9" stroke-linejoin="round"/>
+      <path d="M10.1 14.5 10.9 9.7 14.5 12.6Z" fill="#fda4af"/>
+      <path d="M25.9 14.5 25.1 9.7 21.5 12.6Z" fill="#fda4af"/>
+      <ellipse cx="18" cy="20.6" rx="11.4" ry="10.1" fill="#fff7ed"/>
+      <path d="M15.8 11.2v2.4M18 10.7v2.9M20.2 11.2v2.4" stroke="#f59e0b" stroke-width="1.4" stroke-linecap="round" opacity="0.65"/>
+      <circle cx="13.5" cy="19.8" r="1.55" fill="#1e1b24"/>
+      <circle cx="22.5" cy="19.8" r="1.55" fill="#1e1b24"/>
+      <circle cx="14.05" cy="19.25" r="0.52" fill="#ffffff"/>
+      <circle cx="23.05" cy="19.25" r="0.52" fill="#ffffff"/>
+      <ellipse cx="10.4" cy="22.1" rx="1.9" ry="1.05" fill="#fb7185" fill-opacity="0.52"/>
+      <ellipse cx="25.6" cy="22.1" rx="1.9" ry="1.05" fill="#fb7185" fill-opacity="0.52"/>
+      <path d="M16.9 21.5h2.2l-1.1 1.15-1.1-1.15Z" fill="#f472b6"/>
+      <path d="M15.5 23.4c.7.9 1.9.8 2.5-.1.6.9 1.8 1 2.5.1" stroke="#475569" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M7.2 20.6h2.6M7.4 22.8h2.4M26.2 20.6h2.6M26.2 22.8h2.4" stroke="#cbd5e1" stroke-width="1.05" stroke-linecap="round"/>
+    </svg>`
+  },
+  dog: {
+    key: 'dog',
+    label: 'Shiba Pup',
+    svg: `<svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
+      <path d="M8.8 16.2 10.4 7.8 16 12.6Z" fill="#e69b4c" stroke="#c97d32" stroke-width="0.8" stroke-linejoin="round"/>
+      <path d="M27.2 16.2 25.6 7.8 20 12.6Z" fill="#e69b4c" stroke="#c97d32" stroke-width="0.8" stroke-linejoin="round"/>
+      <path d="M10.4 14.3 11.4 10 14.4 12.6Z" fill="#fef3c7"/>
+      <path d="M25.6 14.3 24.6 10 21.6 12.6Z" fill="#fef3c7"/>
+      <ellipse cx="18" cy="20.6" rx="11.5" ry="10.2" fill="#f2a65a"/>
+      <path d="M8.5 23.2c1.2-3.3 4.8-4.4 9.5-3.3 4.7-1.1 8.3 0 9.5 3.3-1.6 4.7-5.5 7.5-9.5 7.5s-7.9-2.8-9.5-7.5Z" fill="#fffbeb"/>
+      <circle cx="14.3" cy="15.8" r="1.05" fill="#fef3c7"/>
+      <circle cx="21.7" cy="15.8" r="1.05" fill="#fef3c7"/>
+      <circle cx="13.4" cy="19.3" r="1.55" fill="#1e1b24"/>
+      <circle cx="22.6" cy="19.3" r="1.55" fill="#1e1b24"/>
+      <circle cx="13.95" cy="18.75" r="0.52" fill="#ffffff"/>
+      <circle cx="23.15" cy="18.75" r="0.52" fill="#ffffff"/>
+      <ellipse cx="10.6" cy="22.2" rx="1.85" ry="1.05" fill="#fb7185" fill-opacity="0.48"/>
+      <ellipse cx="25.4" cy="22.2" rx="1.85" ry="1.05" fill="#fb7185" fill-opacity="0.48"/>
+      <ellipse cx="18" cy="21.6" rx="1.75" ry="1.2" fill="#292524"/>
+      <path d="M15.8 23.8c1.1 1.2 3.3 1.2 4.4 0" stroke="#292524" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M17.1 24.7c.3 1.2 1.5 1.2 1.8 0" fill="#fb7185"/>
+    </svg>`
+  },
+  bunny: {
+    key: 'bunny',
+    label: 'Cloud Bunny',
+    svg: `<svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
+      <ellipse cx="13.2" cy="10.2" rx="3.1" ry="7.4" transform="rotate(-8 13.2 10.2)" fill="#ffffff"/>
+      <ellipse cx="22.8" cy="10.2" rx="3.1" ry="7.4" transform="rotate(8 22.8 10.2)" fill="#ffffff"/>
+      <ellipse cx="13.3" cy="10.4" rx="1.5" ry="4.9" transform="rotate(-8 13.3 10.4)" fill="#fbcfe8"/>
+      <ellipse cx="22.7" cy="10.4" rx="1.5" ry="4.9" transform="rotate(8 22.7 10.4)" fill="#fbcfe8"/>
+      <ellipse cx="18" cy="22.1" rx="10.8" ry="9.3" fill="#ffffff"/>
+      <circle cx="13.7" cy="21.1" r="1.5" fill="#1e1b24"/>
+      <circle cx="22.3" cy="21.1" r="1.5" fill="#1e1b24"/>
+      <circle cx="14.2" cy="20.6" r="0.5" fill="#ffffff"/>
+      <circle cx="22.8" cy="20.6" r="0.5" fill="#ffffff"/>
+      <ellipse cx="10.9" cy="23.4" rx="1.9" ry="1.1" fill="#f9a8d4" fill-opacity="0.65"/>
+      <ellipse cx="25.1" cy="23.4" rx="1.9" ry="1.1" fill="#f9a8d4" fill-opacity="0.65"/>
+      <ellipse cx="18" cy="22.9" rx="1.3" ry="0.9" fill="#f472b6"/>
+      <path d="M16.1 24.6c.7.8 1.5.7 1.9 0 .4.7 1.2.8 1.9 0" stroke="#64748b" stroke-width="1.2" stroke-linecap="round"/>
+    </svg>`
+  },
+  panda: {
+    key: 'panda',
+    label: 'Bamboo Panda',
+    svg: `<svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
+      <circle cx="10.1" cy="11.2" r="4.1" fill="#1e293b"/>
+      <circle cx="25.9" cy="11.2" r="4.1" fill="#1e293b"/>
+      <ellipse cx="18" cy="20.5" rx="11.3" ry="10.2" fill="#f8fafc"/>
+      <ellipse cx="13.2" cy="19.9" rx="3.2" ry="2.6" transform="rotate(-18 13.2 19.9)" fill="#1e293b"/>
+      <ellipse cx="22.8" cy="19.9" rx="3.2" ry="2.6" transform="rotate(18 22.8 19.9)" fill="#1e293b"/>
+      <circle cx="13.5" cy="19.6" r="1.05" fill="#ffffff"/>
+      <circle cx="22.5" cy="19.6" r="1.05" fill="#ffffff"/>
+      <circle cx="13.7" cy="19.6" r="0.5" fill="#0f172a"/>
+      <circle cx="22.7" cy="19.6" r="0.5" fill="#0f172a"/>
+      <ellipse cx="10.4" cy="23" rx="1.8" ry="1.05" fill="#fb7185" fill-opacity="0.55"/>
+      <ellipse cx="25.6" cy="23" rx="1.8" ry="1.05" fill="#fb7185" fill-opacity="0.55"/>
+      <ellipse cx="18" cy="22.4" rx="1.6" ry="1.05" fill="#1e293b"/>
+      <path d="M16.1 24.4c1 .95 2.8.95 3.8 0" stroke="#1e293b" stroke-width="1.25" stroke-linecap="round"/>
+    </svg>`
+  },
+  fox: {
+    key: 'fox',
+    label: 'Berry Fox',
+    svg: `<svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
+      <path d="M8.2 17 9.3 6.8 16.2 12.6Z" fill="#ea580c" stroke="#c2410c" stroke-width="0.8" stroke-linejoin="round"/>
+      <path d="M27.8 17 26.7 6.8 19.8 12.6Z" fill="#ea580c" stroke="#c2410c" stroke-width="0.8" stroke-linejoin="round"/>
+      <path d="M9.9 14.5 10.6 9.3 14.3 12.5Z" fill="#ffedd5"/>
+      <path d="M26.1 14.5 25.4 9.3 21.7 12.5Z" fill="#ffedd5"/>
+      <ellipse cx="18" cy="20.7" rx="11.4" ry="10" fill="#f97316"/>
+      <path d="M7.3 22.1c2.5-1.4 6.4-1.2 10.7 1.6 4.3-2.8 8.2-3 10.7-1.6-1.4 5.1-5.6 8.6-10.7 8.6s-9.3-3.5-10.7-8.6Z" fill="#fff7ed"/>
+      <circle cx="13.5" cy="19.3" r="1.5" fill="#1e1b24"/>
+      <circle cx="22.5" cy="19.3" r="1.5" fill="#1e1b24"/>
+      <circle cx="14.05" cy="18.8" r="0.5" fill="#ffffff"/>
+      <circle cx="23.05" cy="18.8" r="0.5" fill="#ffffff"/>
+      <ellipse cx="10.7" cy="22.1" rx="1.8" ry="1" fill="#fb7185" fill-opacity="0.48"/>
+      <ellipse cx="25.3" cy="22.1" rx="1.8" ry="1" fill="#fb7185" fill-opacity="0.48"/>
+      <ellipse cx="18" cy="22.7" rx="1.55" ry="1.1" fill="#1e1b24"/>
+      <path d="M16.3 24.8c.9.85 2.5.85 3.4 0" stroke="#1e1b24" stroke-width="1.2" stroke-linecap="round"/>
+    </svg>`
+  },
+  penguin: {
+    key: 'penguin',
+    label: 'Chilly Penguin',
+    svg: `<svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
+      <ellipse cx="18" cy="19.6" rx="11.2" ry="11.6" fill="#334155"/>
+      <path d="M10 21.4c0-4.4 2.4-7.4 4.9-7.4 1.5 0 2.5.9 3.1 2 .6-1.1 1.6-2 3.1-2 2.5 0 4.9 3 4.9 7.4 0 5.4-3.6 8.9-8 8.9s-8-3.5-8-8.9Z" fill="#f8fafc"/>
+      <circle cx="13.8" cy="18.9" r="1.5" fill="#0f172a"/>
+      <circle cx="22.2" cy="18.9" r="1.5" fill="#0f172a"/>
+      <circle cx="14.3" cy="18.4" r="0.5" fill="#ffffff"/>
+      <circle cx="22.7" cy="18.4" r="0.5" fill="#ffffff"/>
+      <ellipse cx="11.2" cy="21.4" rx="1.75" ry="1.05" fill="#fb7185" fill-opacity="0.55"/>
+      <ellipse cx="24.8" cy="21.4" rx="1.75" ry="1.05" fill="#fb7185" fill-opacity="0.55"/>
+      <path d="M15.4 20.8c1.5-.8 3.7-.8 5.2 0-.6 1.9-1.7 2.9-2.6 2.9s-2-1-2.6-2.9Z" fill="#fb923c"/>
+    </svg>`
+  },
+  chick: {
+    key: 'chick',
+    label: 'Sunny Chick',
+    svg: `<svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
+      <path d="M18 9.2c-.3-2.3-1.8-3.5-3.2-2.7 1.3 1.1 1.5 2.4 1.6 3.2.8-2.2 2.4-3.6 4.1-2.6-1 1-1.3 2.1-1.4 2.8" fill="#facc15" stroke="#eab308" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <ellipse cx="18" cy="20.6" rx="11.2" ry="10.4" fill="#fde047"/>
+      <path d="M12.5 12.6c3-1.3 8-1.3 11 0" stroke="rgba(255,255,255,0.5)" stroke-width="1.3" stroke-linecap="round"/>
+      <circle cx="13.5" cy="19.5" r="1.55" fill="#1e1b24"/>
+      <circle cx="22.5" cy="19.5" r="1.55" fill="#1e1b24"/>
+      <circle cx="14.05" cy="19" r="0.52" fill="#ffffff"/>
+      <circle cx="23.05" cy="19" r="0.52" fill="#ffffff"/>
+      <ellipse cx="10.4" cy="22" rx="1.95" ry="1.15" fill="#fb7185" fill-opacity="0.55"/>
+      <ellipse cx="25.6" cy="22" rx="1.95" ry="1.15" fill="#fb7185" fill-opacity="0.55"/>
+      <path d="M15.7 21.1c1.3-.7 3.3-.7 4.6 0-.5 1.7-1.4 2.6-2.3 2.6s-1.8-.9-2.3-2.6Z" fill="#fb923c"/>
+    </svg>`
+  },
+  koala: {
+    key: 'koala',
+    label: 'Cozy Koala',
+    svg: `<svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
+      <circle cx="9.2" cy="15.2" r="5.1" fill="#94a3b8"/>
+      <circle cx="26.8" cy="15.2" r="5.1" fill="#94a3b8"/>
+      <circle cx="9.4" cy="15.4" r="2.9" fill="#e2e8f0"/>
+      <circle cx="26.6" cy="15.4" r="2.9" fill="#e2e8f0"/>
+      <ellipse cx="18" cy="20.6" rx="10.5" ry="9.8" fill="#cbd5e1"/>
+      <circle cx="13.4" cy="19.6" r="1.45" fill="#0f172a"/>
+      <circle cx="22.6" cy="19.6" r="1.45" fill="#0f172a"/>
+      <circle cx="13.9" cy="19.1" r="0.48" fill="#ffffff"/>
+      <circle cx="23.1" cy="19.1" r="0.48" fill="#ffffff"/>
+      <ellipse cx="10.8" cy="22.1" rx="1.75" ry="1.05" fill="#fb7185" fill-opacity="0.48"/>
+      <ellipse cx="25.2" cy="22.1" rx="1.75" ry="1.05" fill="#fb7185" fill-opacity="0.48"/>
+      <ellipse cx="18" cy="21.4" rx="2.35" ry="3.1" fill="#475569"/>
+      <path d="M16.2 25.4c1 .85 2.6.85 3.6 0" stroke="#334155" stroke-width="1.2" stroke-linecap="round"/>
+    </svg>`
+  },
+  frog: {
+    key: 'frog',
+    label: 'Happy Frog',
+    svg: `<svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
+      <circle cx="12.2" cy="12.4" r="4.3" fill="#4ade80"/>
+      <circle cx="23.8" cy="12.4" r="4.3" fill="#4ade80"/>
+      <circle cx="12.2" cy="12.4" r="2.3" fill="#ffffff"/>
+      <circle cx="23.8" cy="12.4" r="2.3" fill="#ffffff"/>
+      <circle cx="12.5" cy="12.5" r="1.25" fill="#0f172a"/>
+      <circle cx="23.5" cy="12.5" r="1.25" fill="#0f172a"/>
+      <circle cx="12.95" cy="12.05" r="0.42" fill="#ffffff"/>
+      <circle cx="23.95" cy="12.05" r="0.42" fill="#ffffff"/>
+      <ellipse cx="18" cy="21.8" rx="11.6" ry="9.1" fill="#4ade80"/>
+      <ellipse cx="18" cy="24.9" rx="7.6" ry="4.4" fill="#bbf7d0"/>
+      <ellipse cx="10.6" cy="21.2" rx="2" ry="1.1" fill="#fb7185" fill-opacity="0.55"/>
+      <ellipse cx="25.4" cy="21.2" rx="2" ry="1.1" fill="#fb7185" fill-opacity="0.55"/>
+      <path d="M13.6 22.1c2.1 2.2 6.7 2.2 8.8 0" stroke="#14532d" stroke-width="1.45" stroke-linecap="round"/>
+    </svg>`
+  },
+  duck: {
+    key: 'duck',
+    label: 'Daisy Duck',
+    svg: `<svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
+      <ellipse cx="18" cy="20.4" rx="11.3" ry="10.4" fill="#fffbeb"/>
+      <path d="M16.4 10.4c.5-2.1 2.7-2.6 3.4-.6" stroke="#fde68a" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="13.4" cy="18.7" r="1.55" fill="#1e1b24"/>
+      <circle cx="22.6" cy="18.7" r="1.55" fill="#1e1b24"/>
+      <circle cx="13.95" cy="18.2" r="0.52" fill="#ffffff"/>
+      <circle cx="23.15" cy="18.2" r="0.52" fill="#ffffff"/>
+      <ellipse cx="10.4" cy="21.2" rx="1.9" ry="1.1" fill="#fda4af" fill-opacity="0.62"/>
+      <ellipse cx="25.6" cy="21.2" rx="1.9" ry="1.1" fill="#fda4af" fill-opacity="0.62"/>
+      <ellipse cx="18" cy="22.4" rx="4.4" ry="2.2" fill="#fb923c"/>
+      <path d="M14.7 22.4c1.9.9 4.7.9 6.6 0" stroke="#c2410c" stroke-width="1.05" stroke-linecap="round"/>
+    </svg>`
+  },
+  owl: {
+    key: 'owl',
+    label: 'Starry Owl',
+    svg: `<svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
+      <path d="M9.8 13.5 9.2 7.8 14.5 11.2Z" fill="#7c3aed"/>
+      <path d="M26.2 13.5 26.8 7.8 21.5 11.2Z" fill="#7c3aed"/>
+      <ellipse cx="18" cy="20.3" rx="11.2" ry="10.7" fill="#8b5cf6"/>
+      <ellipse cx="18" cy="26.4" rx="6.6" ry="4.2" fill="#ede9fe"/>
+      <circle cx="13.6" cy="18.4" r="4.1" fill="#f5f3ff"/>
+      <circle cx="22.4" cy="18.4" r="4.1" fill="#f5f3ff"/>
+      <circle cx="13.8" cy="18.4" r="1.9" fill="#1e1b4b"/>
+      <circle cx="22.2" cy="18.4" r="1.9" fill="#1e1b4b"/>
+      <circle cx="14.4" cy="17.7" r="0.65" fill="#ffffff"/>
+      <circle cx="22.8" cy="17.7" r="0.65" fill="#ffffff"/>
+      <path d="M16.5 20.6h3l-1.5 2.4-1.5-2.4Z" fill="#fbbf24"/>
+      <ellipse cx="10.4" cy="22.4" rx="1.6" ry="0.95" fill="#f9a8d4" fill-opacity="0.55"/>
+      <ellipse cx="25.6" cy="22.4" rx="1.6" ry="0.95" fill="#f9a8d4" fill-opacity="0.55"/>
+    </svg>`
+  }
+};
+
+const DEFAULT_ADULT_AVATARS = ['bear', 'cat', 'dog', 'owl', 'fox', 'penguin'];
+const DEFAULT_KID_AVATARS = ['panda', 'frog', 'fox', 'koala'];
+const DEFAULT_INFANT_AVATARS = ['chick', 'bunny', 'duck', 'penguin'];
+
+export function getDefaultTravelerAvatar(group = 'adult', indexHint = 0) {
+  const safeIdx = Math.abs(Number(indexHint) || 0);
+  if (group === 'infant') return DEFAULT_INFANT_AVATARS[safeIdx % DEFAULT_INFANT_AVATARS.length];
+  if (group === 'kid') return DEFAULT_KID_AVATARS[safeIdx % DEFAULT_KID_AVATARS.length];
+  return DEFAULT_ADULT_AVATARS[safeIdx % DEFAULT_ADULT_AVATARS.length];
+}
+
+function hashStringToIndex(str) {
+  const s = String(str || '');
+  let h = 0;
+  for (let i = 0; i < s.length; i++) {
+    h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  }
+  return h;
+}
+
+export function resolveTravelerAvatarKey(traveler, indexHint = null) {
+  if (traveler?.avatar && TRAVELER_AVATARS[traveler.avatar]) {
+    return traveler.avatar;
+  }
+  const idx = indexHint !== null && indexHint !== undefined
+    ? Number(indexHint)
+    : hashStringToIndex(traveler?.id || traveler?.name || 'traveler');
+  return getDefaultTravelerAvatar(traveler?.group || 'adult', idx);
+}
+
+/**
+ * Renders a cute framed traveler avatar with their Badge Color gradient
+ * Sizes: 'xs' (chips/filters), 'sm' (inline rows), 'md' (breakdown), 'lg' (profile card), 'xl' (modal preview)
+ */
+export function renderTravelerAvatarHtml(traveler, { size = 'md', extraClass = '' } = {}) {
+  const colorMeta = TRAVELER_COLORS[traveler?.color] || TRAVELER_COLORS.sky;
+  const avatarKey = resolveTravelerAvatarKey(traveler);
+  const avatarMeta = TRAVELER_AVATARS[avatarKey] || TRAVELER_AVATARS.bear;
+
+  const sizeMap = {
+    xs: 'w-4 h-4 rounded-full p-[1px] border',
+    sm: 'w-6 h-6 rounded-lg p-[1.5px] border',
+    md: 'w-8 h-8 rounded-xl p-[2px] border',
+    lg: 'w-12 h-12 rounded-2xl p-[3px] border shadow-lg',
+    xl: 'w-14 h-14 rounded-2xl p-[3.5px] border shadow-xl'
+  };
+  const szCls = sizeMap[size] || sizeMap.md;
+
+  return `<span title="${esc(traveler?.name || avatarMeta.label)}" class="inline-flex items-center justify-center bg-gradient-to-br ${colorMeta.avatar} ${colorMeta.ring} shrink-0 overflow-hidden select-none ${szCls} ${extraClass}">${avatarMeta.svg}</span>`;
+}
 
 export const VALID_CUSTOM_DECIMALS = [0, 2, 3, 4];
 
@@ -460,7 +746,7 @@ export function detectSuggestedTripCurrencies(trip = appStore.state) {
 
 /**
  * ============================================================================
- * BUDGET STATE NORMALIZATION, TRAVELER COUNTS & ANALYTICS
+ * BUDGET STATE NORMALIZATION, TRAVELER COUNTS, AUTO EST. SHARE & ANALYTICS
  * ============================================================================
  */
 export function inferBudgetCategory(item) {
@@ -493,6 +779,7 @@ function buildDefaultTravelersFromCounts(adults = 2, kids = 0, infants = 0) {
       name: `Adult ${i}`,
       group: 'adult',
       color: palette[colorIdx++ % palette.length],
+      avatar: getDefaultTravelerAvatar('adult', i - 1),
       address: '',
       estShare: null,
       dietary: '',
@@ -508,6 +795,7 @@ function buildDefaultTravelersFromCounts(adults = 2, kids = 0, infants = 0) {
       name: `Kid ${i}`,
       group: 'kid',
       color: palette[colorIdx++ % palette.length],
+      avatar: getDefaultTravelerAvatar('kid', i - 1),
       address: '',
       estShare: null,
       dietary: '',
@@ -523,6 +811,7 @@ function buildDefaultTravelersFromCounts(adults = 2, kids = 0, infants = 0) {
       name: iCount === 1 ? 'Baby' : `Infant ${i}`,
       group: 'infant',
       color: palette[colorIdx++ % palette.length],
+      avatar: getDefaultTravelerAvatar('infant', i - 1),
       address: '',
       estShare: null,
       dietary: '',
@@ -557,6 +846,42 @@ export function syncTravelerCountsOnBudget(budget) {
   budget.adults = counts.adults;
   budget.kids = counts.kids;
   budget.infants = counts.infants;
+}
+
+/**
+ * Rebalance Adult Est. Shares:
+ * Setting a custom Est. Share on one adult automatically makes the other adult(s)
+ * calculate the remaining balance (Projected Total - Custom Shares).
+ * - For 2 adults: setting either adult sets the other adult to Auto (null) for instant remaining balance.
+ * - For 3+ adults: any adult(s) left on Auto split the remaining balance; if all other adults were locked,
+ *   they switch to Auto so the remaining balance stays in sync automatically.
+ */
+export function applyAdultEstShare(budget, travelerId, valueOrNull) {
+  if (!budget || !Array.isArray(budget.travelers)) return;
+  const target = budget.travelers.find((t) => t.id === travelerId);
+  if (!target || target.group !== 'adult') return;
+
+  const parsed = valueOrNull !== null && valueOrNull !== '' && valueOrNull !== undefined && Number.isFinite(Number(valueOrNull))
+    ? Math.max(0, Number(valueOrNull))
+    : null;
+
+  target.estShare = parsed;
+
+  if (parsed !== null) {
+    const otherAdults = budget.travelers.filter((t) => t.group === 'adult' && t.id !== target.id);
+    if (otherAdults.length === 1) {
+      otherAdults[0].estShare = null;
+    } else if (otherAdults.length > 1) {
+      const hasAnyAutoOther = otherAdults.some(
+        (t) => t.estShare === null || t.estShare === '' || t.estShare === undefined || !Number.isFinite(Number(t.estShare))
+      );
+      if (!hasAnyAutoOther) {
+        otherAdults.forEach((t) => {
+          t.estShare = null;
+        });
+      }
+    }
+  }
 }
 
 export function normalizeBudgetState(rawBudget, baseBudget) {
@@ -620,15 +945,21 @@ export function normalizeBudgetState(rawBudget, baseBudget) {
   }
   const manualRate = (tripCurrency && manualRates[tripCurrency]) ? manualRates[tripCurrency] : null;
 
+  const groupCounters = { adult: 0, kid: 0, infant: 0 };
   const rawTravelers = Array.isArray(rawBudget?.travelers) && rawBudget.travelers.length > 0
     ? rawBudget.travelers.map((t, idx) => {
         const group = TRAVELER_GROUPS[t?.group] ? t.group : 'adult';
         const isAdult = group === 'adult';
+        const grpIdx = groupCounters[group]++;
+        const avatar = (t?.avatar && TRAVELER_AVATARS[t.avatar])
+          ? t.avatar
+          : getDefaultTravelerAvatar(group, grpIdx);
         return {
           id: t?.id || uid('trv'),
           name: String(t?.name || `Traveler ${idx + 1}`).trim(),
           group,
           color: TRAVELER_COLORS[t?.color] ? t.color : Object.keys(TRAVELER_COLORS)[idx % 6],
+          avatar,
           address: String(t?.address || '').trim(),
           estShare: (isAdult && t?.estShare !== null && t?.estShare !== '' && t?.estShare !== undefined && Number.isFinite(Number(t.estShare)))
             ? Math.max(0, Number(t.estShare))
@@ -774,7 +1105,7 @@ export function getItemHomeTotals(item, budget = appStore.state?.budget) {
 /**
  * Full Budget Analytics:
  * - Blended Projection (Final + Remaining Estimated)
- * - Adults-Only Per-Person Calculation & Est. Share (Excludes Kids & Infants)
+ * - Adults-Only Per-Person Calculation & Auto-Balancing Remaining Est. Share
  * - Complete Traveler Breakdown (Includes ALL Travelers: Adults' shares + Kids/Infants' Direct spend)
  */
 export function getBudgetAnalytics(trip = appStore.state) {
@@ -848,6 +1179,8 @@ export function getBudgetAnalytics(trip = appStore.state) {
       customEstShare: (isAdult && t.estShare !== null && t.estShare !== '' && t.estShare !== undefined && Number.isFinite(Number(t.estShare)))
         ? Math.max(0, Number(t.estShare))
         : null,
+      autoRemainingShare: null,
+      shareSource: 'auto', // 'custom' | 'remaining' | 'auto'
       totalShare: 0,
       totalPaid: 0,
       netBalance: 0,
@@ -916,10 +1249,34 @@ export function getBudgetAnalytics(trip = appStore.state) {
     }
   });
 
-  const travelerSplits = Array.from(adultMap.values()).map((r) => {
-    const effectiveShare = r.customEstShare !== null ? r.customEstShare : r.calculatedShare;
+  // Auto-calculate remaining balance for non-custom adult(s) whenever any adult has a custom Est. Share
+  const adultRecords = Array.from(adultMap.values());
+  const customAdults = adultRecords.filter((r) => r.customEstShare !== null);
+  const autoAdults = adultRecords.filter((r) => r.customEstShare === null);
+  const customSharesSumHome = customAdults.reduce((sum, r) => sum + r.customEstShare, 0);
+  const remainingPoolHome = Math.max(0, projectedTotalHome - customSharesSumHome);
+  const customShareOverByHome = Math.max(0, customSharesSumHome - projectedTotalHome);
+  const hasCustomRebalance = customAdults.length > 0 && autoAdults.length > 0;
+  const perAutoAdultRemainingHome = hasCustomRebalance ? (remainingPoolHome / autoAdults.length) : 0;
+
+  const travelerSplits = adultRecords.map((r) => {
+    let effectiveShare = r.calculatedShare;
+    let shareSource = 'auto';
+    let autoRemainingShare = null;
+
+    if (r.customEstShare !== null) {
+      effectiveShare = r.customEstShare;
+      shareSource = 'custom';
+    } else if (hasCustomRebalance) {
+      effectiveShare = perAutoAdultRemainingHome;
+      autoRemainingShare = perAutoAdultRemainingHome;
+      shareSource = 'remaining';
+    }
+
     return {
       ...r,
+      autoRemainingShare,
+      shareSource,
       totalShare: effectiveShare,
       netBalance: r.totalPaid - effectiveShare
     };
@@ -938,9 +1295,12 @@ export function getBudgetAnalytics(trip = appStore.state) {
         traveler: t,
         isAdult: true,
         displayAmount: adultSplit.totalShare,
+        calculatedShare: adultSplit.calculatedShare,
         directShare: adultSplit.directShare,
         sharedPortion: adultSplit.sharedPortion,
         customEstShare: adultSplit.customEstShare,
+        autoRemainingShare: adultSplit.autoRemainingShare,
+        shareSource: adultSplit.shareSource,
         totalPaid: adultSplit.totalPaid,
         netBalance: adultSplit.netBalance,
         forTotalHome: forRec.totalForHome,
@@ -953,9 +1313,12 @@ export function getBudgetAnalytics(trip = appStore.state) {
       traveler: t,
       isAdult: false,
       displayAmount: forRec.totalForHome,
+      calculatedShare: 0,
       directShare: forRec.totalForHome,
       sharedPortion: 0,
       customEstShare: null,
+      autoRemainingShare: null,
+      shareSource: 'direct-only',
       totalPaid: 0,
       netBalance: 0,
       forTotalHome: forRec.totalForHome,
@@ -1005,6 +1368,10 @@ export function getBudgetAnalytics(trip = appStore.state) {
     finTotalHome,
     projectedTotalHome,
     hasBlendedProjection,
+    hasCustomRebalance,
+    customSharesSumHome,
+    remainingPoolHome,
+    customShareOverByHome,
     itemsWithFinalCount,
     syncedBookiCount,
     syncedScheduleCount,

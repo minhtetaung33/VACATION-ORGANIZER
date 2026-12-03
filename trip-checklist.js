@@ -11,7 +11,10 @@ import {
   renderHero
 } from './trip-planner.js';
 
-import { TRAVELER_COLORS } from './trip-budget-estimator.js';
+import {
+  TRAVELER_COLORS,
+  renderTravelerAvatarHtml
+} from './trip-budget-estimator.js';
 
 /**
  * ============================================================================
@@ -502,18 +505,22 @@ export function renderChecklist() {
               <span>Trip Tips:</span>
             </span>
             <div class="flex flex-wrap items-center gap-1.5">
-              ${suggestions.map((s) => `
-                <button
-                  type="button"
-                  data-add-smart-tip="${esc(s.id)}"
-                  title="${esc(s.reason)} — Click to add to checklist"
-                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/40 hover:bg-sky-500/25 border border-white/15 hover:border-sky-300/50 text-[11px] font-medium text-white/90 transition-all cursor-pointer active:scale-95"
-                >
-                  <span class="text-sky-300 font-bold">+</span>
-                  <span>${esc(s.label)}</span>
-                  <span class="text-[9px] font-semibold text-white/45 hidden sm:inline">(${esc(s.reason)})</span>
-                </button>
-              `).join('')}
+              ${suggestions.map((s) => {
+                const sugTrv = s.travelerId ? travelerById.get(s.travelerId) : null;
+                return `
+                  <button
+                    type="button"
+                    data-add-smart-tip="${esc(s.id)}"
+                    title="${esc(s.reason)} — Click to add to checklist"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/40 hover:bg-sky-500/25 border border-white/15 hover:border-sky-300/50 text-[11px] font-medium text-white/90 transition-all cursor-pointer active:scale-95"
+                  >
+                    <span class="text-sky-300 font-bold">+</span>
+                    ${sugTrv ? renderTravelerAvatarHtml(sugTrv, { size: 'xs' }) : ''}
+                    <span>${esc(s.label)}</span>
+                    <span class="text-[9px] font-semibold text-white/45 hidden sm:inline">(${esc(s.reason)})</span>
+                  </button>
+                `;
+              }).join('')}
             </div>
           </div>
           <button type="button" id="dismissSmartChecklistTips" title="Dismiss tips for this trip" class="p-1 rounded-lg text-white/45 hover:text-white cursor-pointer shrink-0">
@@ -552,7 +559,7 @@ export function renderChecklist() {
     }
   }
 
-  // 3. Render Status & Traveler Filter Bar
+  // 3. Render Status & Traveler Filter Bar (Cute Framed Avatars)
   const filterBar = document.getElementById('checklistFilterBar');
   const activeStatus = appStore.checklistStatusFilter || 'all';
   const activeTraveler = appStore.checklistTravelerFilter || 'all';
@@ -612,13 +619,13 @@ export function renderChecklist() {
             <button
               type="button"
               data-chk-trv-filter="${esc(t.id)}"
-              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-all cursor-pointer ${
+              class="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full border text-[11px] font-semibold transition-all cursor-pointer ${
                 isAct
                   ? `${tc.chip} ring-1 ring-white/40`
                   : 'bg-black/30 border-white/10 text-white/60 hover:bg-white/10 hover:text-white'
               }"
             >
-              <span class="w-1.5 h-1.5 rounded-full ${tc.dot}"></span>
+              ${renderTravelerAvatarHtml(t, { size: 'xs' })}
               <span>${esc(t.name)}</span>
             </button>
           `;
@@ -809,8 +816,9 @@ export function renderChecklist() {
                         <span class="px-1.5 py-0.2 rounded-md bg-white/12 border border-white/15 text-[10px] font-bold text-sky-200 tabular-nums shrink-0">×${it.qty}</span>
                       ` : ''}
                       ${trv ? `
-                        <span class="px-1.5 py-0.2 rounded-full border text-[9px] font-bold shrink-0 ${trvColor.chip}">
-                          ${esc(trv.name)}
+                        <span class="inline-flex items-center gap-1 pl-0.5 pr-1.5 py-0.2 rounded-full border text-[9px] font-bold shrink-0 ${trvColor.chip}">
+                          ${renderTravelerAvatarHtml(trv, { size: 'xs' })}
+                          <span>${esc(trv.name)}</span>
                         </span>
                       ` : ''}
                     </button>

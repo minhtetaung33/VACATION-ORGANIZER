@@ -15,6 +15,10 @@ import {
 import {
   TRAVELER_COLORS,
   TRAVELER_GROUPS,
+  TRAVELER_AVATARS,
+  getDefaultTravelerAvatar,
+  resolveTravelerAvatarKey,
+  renderTravelerAvatarHtml,
   VALID_CUSTOM_DECIMALS,
   sanitizeCustomCurrency,
   getAllCurrencies,
@@ -28,7 +32,9 @@ import {
   refreshExchangeRates,
   inferBudgetCategory,
   syncTravelerCountsOnBudget,
+  applyAdultEstShare,
   getItemFinalCost,
+  getBudgetAnalytics,
   syncBudgetRowBackToSource
 } from './trip-budget-estimator.js';
 
@@ -320,10 +326,10 @@ export function openBudgetModal(itemId = null) {
             <span class="w-1.5 h-1.5 rounded-full bg-gradient-to-r from-orange-400 to-sky-400 shrink-0"></span>
             <span class="text-xs text-white/90 truncate">${esc(entry.detail)}</span>
             ${splitTrv
-              ? `<span class="px-1.5 py-0.2 rounded-full text-[9px] font-bold ${(TRAVELER_COLORS[splitTrv.color] || TRAVELER_COLORS.sky).chip}">${esc(splitTrv.name)}</span>`
+              ? `<span class="inline-flex items-center gap-1 pl-0.5 pr-1.5 py-0.2 rounded-full border text-[9px] font-bold ${(TRAVELER_COLORS[splitTrv.color] || TRAVELER_COLORS.sky).chip}">${renderTravelerAvatarHtml(splitTrv, { size: 'xs' })}<span>${esc(splitTrv.name)}</span></span>`
               : `<span class="px-1.5 py-0.2 rounded-full bg-white/10 text-[9px] font-semibold text-white/65">Split All</span>`
             }
-            ${forTrv ? `<span class="px-1.5 py-0.2 rounded-full text-[9px] font-bold ${(TRAVELER_COLORS[forTrv.color] || TRAVELER_COLORS.rose).chip}">For: ${esc(forTrv.name)}</span>` : ''}
+            ${forTrv ? `<span class="inline-flex items-center gap-1 pl-0.5 pr-1.5 py-0.2 rounded-full border text-[9px] font-bold ${(TRAVELER_COLORS[forTrv.color] || TRAVELER_COLORS.rose).chip}">${renderTravelerAvatarHtml(forTrv, { size: 'xs' })}<span>For: ${esc(forTrv.name)}</span></span>` : ''}
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <span class="text-xs font-bold text-sky-200 tabular-nums">${esc(formatMoney(entry.amount, entry.currency || selectedCurrency))}</span>
@@ -411,7 +417,7 @@ export function openBudgetModal(itemId = null) {
 
 /**
  * ============================================================================
- * MODAL 2: ADD / EDIT TRAVELER PROFILE (Address + Adults-Only Est. Share)
+ * MODAL 2: ADD / EDIT TRAVELER PROFILE (Cute Avatar Picker + Badge Color + Auto Est. Share)
  * ============================================================================
  */
 export function openTravelerModal(travelerId = null, defaultGroup = 'adult') {
@@ -420,18 +426,51 @@ export function openTravelerModal(travelerId = null, defaultGroup = 'adult') {
   const existing = travelerId ? budget.travelers.find((t) => t.id === travelerId) : null;
   const homeCur = budget.homeCurrency || 'USD';
   const curSym = getCurrencySymbol(homeCur, budget);
+  const curDecimals = getCurrencyMeta(homeCur, budget).decimals;
+
+  const analytics = getBudgetAnalytics(appStore.state);
+  const existingSplit = existing ? (analytics.travelerSplits || []).find((s) => s.traveler.id === existing.id) : null;
+  const autoShareHint = existingSplit
+    ? Number(existingSplit.totalShare || 0).toFixed(curDecimals)
+    : Number(analytics.perPersonAvgHome || 0).toFixed(curDecimals);
 
   let selectedGroup = existing?.group || defaultGroup || 'adult';
   let selectedColor = existing?.color || Object.keys(TRAVELER_COLORS)[budget.travelers.length % 6];
+  let selectedAvatar = existing
+    ? resolveTravelerAvatarKey(existing)
+    : getDefaultTravelerAvatar(selectedGroup, budget.travelers.length);
+  let userPickedAvatar = Boolean(existing?.avatar);
+
   const inp = 'w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:outline-none focus:ring-2 focus:ring-sky-400/40 transition-all';
   const initEstShare = (selectedGroup === 'adult' && existing?.estShare !== null && existing?.estShare !== '' && existing?.estShare !== undefined && Number.isFinite(Number(existing.estShare)))
     ? Number(existing.estShare)
     : '';
 
+  const renderPreviewInner = (nameVal) => {
+    const grpMeta = TRAVELER_GROUPS[selectedGroup] || TRAVELER_GROUPS.adult;
+    const avatarMeta = TRAVELER_AVATARS[selectedAvatar] || TRAVELER_AVATARS.bear;
+    const colorMeta = TRAVELER_COLORS[selectedColor] || TRAVELER_COLORS.sky;
+    return `
+      ${renderTravelerAvatarHtml({ name: nameVal || avatarMeta.label, color: selectedColor, avatar: selectedAvatar, group: selectedGroup }, { size: 'xl' })}
+      <div class="min-w-0 flex-1">
+        <div class="text-sm sm:text-base font-bold text-white truncate">${esc(nameVal || 'New Traveler')}</div>
+        <div class="flex flex-wrap items-center gap-1.5 mt-1">
+          <span class="px-2 py-0.2 rounded-full border text-[10px] font-bold ${grpMeta.badge}">${esc(grpMeta.label)} · ${esc(grpMeta.sub)}</span>
+          <span class="px-2 py-0.2 rounded-full border text-[10px] font-semibold ${colorMeta.chip}">${esc(avatarMeta.label)}</span>
+        </div>
+      </div>
+    `;
+  };
+
   openModal({
     title: existing ? `Edit Traveler · ${existing.name}` : 'Add Traveler Profile',
     bodyHtml: `
       <div class="space-y-4">
+        <!-- Live Cute Avatar + Badge Color Preview -->
+        <div id="tLivePreview" class="rounded-2xl bg-gradient-to-r from-white/[0.06] via-sky-500/[0.08] to-orange-500/[0.07] border border-white/15 p-3.5 flex items-center gap-3.5">
+          ${renderPreviewInner(existing?.name || '')}
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-white/65 mb-1">Traveler Name</label>
@@ -449,6 +488,46 @@ export function openTravelerModal(travelerId = null, defaultGroup = 'adult') {
           </div>
         </div>
 
+        <!-- Cute Avatar Picker Grid -->
+        <div>
+          <label class="block text-xs font-semibold text-white/65 mb-1.5">Choose Cute Avatar</label>
+          <div id="tAvatarGrid" class="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+            ${Object.values(TRAVELER_AVATARS).map((av) => {
+              const active = av.key === selectedAvatar;
+              return `
+                <button
+                  type="button"
+                  data-trv-avatar="${esc(av.key)}"
+                  title="${esc(av.label)}"
+                  class="flex flex-col items-center justify-center gap-1 p-1.5 rounded-xl border transition-all cursor-pointer ${
+                    active
+                      ? 'bg-sky-500/22 border-sky-300/70 ring-1 ring-white/55 shadow-md scale-[1.04]'
+                      : 'bg-black/35 border-white/10 hover:bg-white/10 hover:border-white/25'
+                  }"
+                >
+                  <span class="w-9 h-9 rounded-xl bg-gradient-to-br ${(TRAVELER_COLORS[selectedColor] || TRAVELER_COLORS.sky).avatar} p-[2px] flex items-center justify-center shadow-sm">${av.svg}</span>
+                  <span class="text-[9px] font-semibold text-white/80 truncate max-w-full">${esc(av.label.split(' ')[1] || av.label)}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <!-- Badge Color Picker -->
+        <div>
+          <label class="block text-xs font-semibold text-white/65 mb-1.5">Badge Color (Frames Avatar &amp; Split Chips)</label>
+          <div class="flex flex-wrap gap-2">
+            ${Object.entries(TRAVELER_COLORS).map(([k, c]) => `
+              <button type="button" data-trv-color="${k}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold cursor-pointer transition-all ${c.chip} ${
+                selectedColor === k ? 'ring-2 ring-white scale-105' : 'opacity-65 hover:opacity-100'
+              }">
+                <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-br ${c.avatar}"></span>
+                <span>${esc(c.label)}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div id="tAddressWrap" class="${selectedGroup === 'adult' ? 'sm:col-span-2' : 'sm:col-span-3'}">
             <label class="block text-xs font-semibold text-white/65 mb-1">Address <span class="text-white/40 font-normal">(Pickup, Home or Hotel)</span></label>
@@ -458,22 +537,9 @@ export function openTravelerModal(travelerId = null, defaultGroup = 'adult') {
             <label class="block text-xs font-semibold text-sky-300/90 mb-1">Est. Share (${esc(homeCur)})</label>
             <div class="relative">
               <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-sky-300/75">${esc(curSym)}</span>
-              <input id="tEstShare" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00" value="${initEstShare}" class="${inp} pl-7 text-right tabular-nums border-sky-400/30" />
+              <input id="tEstShare" type="number" inputmode="decimal" min="0" step="any" placeholder="${esc(autoShareHint)}" value="${initEstShare}" class="${inp} pl-7 text-right tabular-nums border-sky-400/30" />
             </div>
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-white/65 mb-1.5">Badge Color (Used in Expense Split Chips)</label>
-          <div class="flex flex-wrap gap-2">
-            ${Object.entries(TRAVELER_COLORS).map(([k, c]) => `
-              <button type="button" data-trv-color="${k}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold cursor-pointer transition-all ${c.chip} ${
-                selectedColor === k ? 'ring-2 ring-white scale-105' : 'opacity-65 hover:opacity-100'
-              }">
-                <span class="w-2 h-2 rounded-full ${c.dot}"></span>
-                <span>${esc(c.label)}</span>
-              </button>
-            `).join('')}
+            <p class="text-[10px] text-white/45 mt-1 leading-tight">Other adult(s) auto-receive the remaining balance.</p>
           </div>
         </div>
 
@@ -524,8 +590,9 @@ export function openTravelerModal(travelerId = null, defaultGroup = 'adult') {
             name,
             group: selectedGroup,
             color: selectedColor,
+            avatar: selectedAvatar,
             address: document.getElementById('tAddress').value.trim(),
-            estShare,
+            estShare: null,
             dietary: document.getElementById('tDietary').value.trim(),
             gearNeeds: document.getElementById('tGear').value.trim(),
             loyalty: document.getElementById('tLoyalty').value.trim(),
@@ -541,6 +608,10 @@ export function openTravelerModal(travelerId = null, defaultGroup = 'adult') {
             showToast(`Added ${name} to trip`);
           }
 
+          if (isAdult) {
+            applyAdultEstShare(budget, payload.id, estShare);
+          }
+
           syncTravelerCountsOnBudget(budget);
           closeModal();
           renderBudget();
@@ -550,13 +621,48 @@ export function openTravelerModal(travelerId = null, defaultGroup = 'adult') {
     ]
   });
 
+  const nameInp = document.getElementById('tName');
+  const livePreviewEl = document.getElementById('tLivePreview');
   const estShareWrap = document.getElementById('tEstShareWrap');
   const addrWrap = document.getElementById('tAddressWrap');
+
+  const refreshTravelerPreviewAndAvatars = () => {
+    if (livePreviewEl) {
+      livePreviewEl.innerHTML = renderPreviewInner(nameInp?.value.trim() || '');
+    }
+    const colorGrad = (TRAVELER_COLORS[selectedColor] || TRAVELER_COLORS.sky).avatar;
+    document.querySelectorAll('[data-trv-avatar]').forEach((b) => {
+      const k = b.dataset.trvAvatar;
+      const active = k === selectedAvatar;
+      b.className = `flex flex-col items-center justify-center gap-1 p-1.5 rounded-xl border transition-all cursor-pointer ${
+        active
+          ? 'bg-sky-500/22 border-sky-300/70 ring-1 ring-white/55 shadow-md scale-[1.04]'
+          : 'bg-black/35 border-white/10 hover:bg-white/10 hover:border-white/25'
+      }`;
+      const badgeSpan = b.querySelector('span');
+      if (badgeSpan) {
+        badgeSpan.className = `w-9 h-9 rounded-xl bg-gradient-to-br ${colorGrad} p-[2px] flex items-center justify-center shadow-sm`;
+      }
+    });
+  };
+
+  nameInp?.addEventListener('input', refreshTravelerPreviewAndAvatars);
+
+  document.querySelectorAll('[data-trv-avatar]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedAvatar = btn.dataset.trvAvatar;
+      userPickedAvatar = true;
+      refreshTravelerPreviewAndAvatars();
+    });
+  });
 
   document.querySelectorAll('[data-trv-group]').forEach((btn) => {
     btn.addEventListener('click', () => {
       selectedGroup = btn.dataset.trvGroup;
       const isAdult = selectedGroup === 'adult';
+      if (!existing && !userPickedAvatar) {
+        selectedAvatar = getDefaultTravelerAvatar(selectedGroup, budget.travelers.length);
+      }
       estShareWrap?.classList.toggle('hidden', !isAdult);
       if (addrWrap) {
         addrWrap.classList.toggle('sm:col-span-2', isAdult);
@@ -569,6 +675,7 @@ export function openTravelerModal(travelerId = null, defaultGroup = 'adult') {
           active ? `${TRAVELER_GROUPS[k].badge} ring-1 ring-white/50` : 'bg-black/35 border-white/10 text-white/60 hover:text-white'
         }`;
       });
+      refreshTravelerPreviewAndAvatars();
     });
   });
 
@@ -582,10 +689,11 @@ export function openTravelerModal(travelerId = null, defaultGroup = 'adult') {
           active ? 'ring-2 ring-white scale-105' : 'opacity-65 hover:opacity-100'
         }`;
       });
+      refreshTravelerPreviewAndAvatars();
     });
   });
 
-  setTimeout(() => document.getElementById('tName')?.focus(), 100);
+  setTimeout(() => nameInp?.focus(), 100);
 }
 
 /**

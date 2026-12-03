@@ -15,6 +15,7 @@ import {
 import {
   TRAVELER_COLORS,
   TRAVELER_GROUPS,
+  renderTravelerAvatarHtml,
   isSuggestBannerDismissed,
   dismissSuggestBanner,
   getAllCurrencies,
@@ -30,6 +31,7 @@ import {
   inferBudgetCategory,
   getTravelerCounts,
   syncTravelerCountsOnBudget,
+  applyAdultEstShare,
   normalizeBudgetState,
   getItemFinalCost,
   getItemHomeTotals,
@@ -48,6 +50,12 @@ export const budgetDetailHooks = {
 
 export function registerBudgetDetailHooks(overrides = {}) {
   Object.assign(budgetDetailHooks, overrides);
+}
+
+function formatInputNumber(amount, currencyCode, budget) {
+  const decimals = getCurrencyMeta(currencyCode, budget).decimals;
+  const num = Math.max(0, Number(amount) || 0);
+  return num.toFixed(decimals);
 }
 
 /**
@@ -90,6 +98,73 @@ export function setBudgetSourceFilter(filterKey) {
   if (!['all', 'manual', 'booki', 'schedule'].includes(filterKey)) return;
   appStore.budgetSourceFilter = filterKey;
   renderBudget();
+}
+
+/**
+ * Sync All Adult Est. Share Inputs & Badges In-Place (Never Interrupts Active Typing)
+ */
+function syncTravelerEstShareInputsInPlace(analytics, activeTravelerId = null) {
+  const budget = appStore.state?.budget;
+  if (!budget || !analytics) return;
+
+  const homeCur = analytics.homeCur || 'USD';
+  const splitById = new Map((analytics.travelerSplits || []).map((s) => [s.traveler.id, s]));
+
+  document.querySelectorAll('[data-trv-est-share]').forEach((inp) => {
+    const trvId = inp.dataset.trvEstShare;
+    const split = splitById.get(trvId);
+    if (!split) return;
+
+    const isCustom = split.shareSource === 'custom';
+    const isRemaining = split.shareSource === 'remaining';
+    const displayNum = formatInputNumber(split.totalShare, homeCur, budget);
+
+    if (trvId !== activeTravelerId) {
+      inp.value = isCustom ? String(split.customEstShare) : '';
+    }
+    inp.placeholder = displayNum;
+
+    inp.className = `w-full rounded-xl border bg-black/45 pl-6 pr-2 py-1 text-xs font-bold text-right focus:outline-none focus:ring-2 tabular-nums transition-all ${
+      isCustom
+        ? 'border-sky-400/55 text-sky-100 placeholder:text-white/30 focus:ring-sky-400/50'
+        : isRemaining
+          ? 'border-emerald-400/45 text-emerald-100 placeholder:text-emerald-200/95 focus:ring-emerald-400/45'
+          : 'border-white/15 text-sky-100 placeholder:text-sky-200/70 focus:ring-sky-400/45'
+    }`;
+
+    const badgeEl = document.querySelector(`[data-trv-share-badge="${trvId}"]`);
+    if (badgeEl) {
+      if (isCustom) {
+        badgeEl.className = 'px-1.5 py-0.2 rounded-full bg-sky-500/20 border border-sky-400/40 text-[9px] font-bold text-sky-200';
+        badgeEl.textContent = 'Custom';
+      } else if (isRemaining) {
+        badgeEl.className = 'px-1.5 py-0.2 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[9px] font-bold text-emerald-200';
+        badgeEl.textContent = 'Auto Bal.';
+      } else {
+        badgeEl.className = 'px-1.5 py-0.2 rounded-full bg-white/8 border border-white/12 text-[9px] font-semibold text-white/50';
+        badgeEl.textContent = 'Auto';
+      }
+    }
+
+    const resetBtn = document.querySelector(`[data-reset-trv-share="${trvId}"]`);
+    if (resetBtn) {
+      resetBtn.classList.toggle('hidden', !isCustom);
+    }
+  });
+
+  const overNoteEl = document.getElementById('travelersShareNotice');
+  if (overNoteEl) {
+    if (analytics.customShareOverByHome > 0.01) {
+      overNoteEl.classList.remove('hidden');
+      overNoteEl.innerHTML = `Custom shares exceed trip total by <strong class="text-rose-200">${esc(formatMoney(analytics.customShareOverByHome, homeCur))}</strong>`;
+    } else if (analytics.hasCustomRebalance) {
+      overNoteEl.classList.remove('hidden');
+      overNoteEl.innerHTML = `Remaining <strong class="text-emerald-200">${esc(formatMoney(analytics.remainingPoolHome, homeCur))}</strong> auto-balanced across other adult(s)`;
+    } else {
+      overNoteEl.classList.add('hidden');
+      overNoteEl.innerHTML = '';
+    }
+  }
 }
 
 /**
@@ -202,6 +277,9 @@ export function updateBudgetTotals(animateFinal = false) {
       }
     }
   }
+
+  syncTravelerEstShareInputsInPlace(analytics);
+  renderSplitAndFxTab(analytics);
 }
 
 /**
@@ -394,7 +472,6 @@ function renderKpiStrip(analytics) {
   grid.querySelector('[data-open-currency-settings]')?.addEventListener('click', () => {
     budgetDetailHooks.openCurrencySettingsModal();
   });
-  updateBudgetTotals(false);
 }
 
 function renderCategorySpendBar(analytics) {
@@ -631,19 +708,16 @@ function renderExpensesTab(analytics) {
           data-split-chip=""
           class="split-chip is-selected px-2.5 py-0.5 rounded-full border text-[10px] font-semibold bg-white/18 border-white/45 text-white cursor-pointer transition-all"
         >Split All</button>
-        ${splitPool.map((t) => {
-          const tc = TRAVELER_COLORS[t.color] || TRAVELER_COLORS.sky;
-          return `
-            <button
-              type="button"
-              data-split-chip="${esc(t.id)}"
-              class="split-chip inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10px] font-semibold bg-black/35 border-white/12 text-white/70 hover:text-white hover:bg-white/12 cursor-pointer transition-all"
-            >
-              <span class="w-1.5 h-1.5 rounded-full ${tc.dot}"></span>
-              <span>${esc(t.name)}</span>
-            </button>
-          `;
-        }).join('')}
+        ${splitPool.map((t) => `
+          <button
+            type="button"
+            data-split-chip="${esc(t.id)}"
+            class="split-chip inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full border text-[10px] font-semibold bg-black/35 border-white/12 text-white/70 hover:text-white hover:bg-white/12 cursor-pointer transition-all"
+          >
+            ${renderTravelerAvatarHtml(t, { size: 'xs' })}
+            <span>${esc(t.name)}</span>
+          </button>
+        `).join('')}
       </div>
     ` : '';
 
@@ -792,16 +866,22 @@ function renderExpensesTab(analytics) {
                         ${assignees.length > 0
                           ? assignees.map((t) => {
                               const tc = TRAVELER_COLORS[t.color] || TRAVELER_COLORS.sky;
-                              return `<span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ${tc.chip}">${esc(t.name)}</span>`;
+                              return `<span class="inline-flex items-center gap-1 pl-0.5 pr-2 py-0.5 rounded-full border text-[10px] font-semibold ${tc.chip}">${renderTravelerAvatarHtml(t, { size: 'xs' })}<span>${esc(t.name)}</span></span>`;
                             }).join('')
                           : `<span class="px-2 py-0.5 rounded-full bg-white/8 border border-white/12 text-[10px] font-medium text-white/65">Split All</span>`
                         }
                         ${forTrv ? `
-                          <span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ${(TRAVELER_COLORS[forTrv.color] || TRAVELER_COLORS.rose).chip}">
-                            For: ${esc(forTrv.name)}
+                          <span class="inline-flex items-center gap-1 pl-0.5 pr-2 py-0.5 rounded-full border text-[10px] font-semibold ${(TRAVELER_COLORS[forTrv.color] || TRAVELER_COLORS.rose).chip}">
+                            ${renderTravelerAvatarHtml(forTrv, { size: 'xs' })}
+                            <span>For: ${esc(forTrv.name)}</span>
                           </span>
                         ` : ''}
-                        ${payer ? `<span class="text-[10px] text-emerald-300/85">Paid by ${esc(payer.name)}</span>` : ''}
+                        ${payer ? `
+                          <span class="inline-flex items-center gap-1 text-[10px] text-emerald-300/90">
+                            ${renderTravelerAvatarHtml(payer, { size: 'xs' })}
+                            <span>Paid by ${esc(payer.name)}</span>
+                          </span>
+                        ` : ''}
                       </div>
                       <div class="flex items-center gap-2 shrink-0 ml-auto">
                         <div class="text-right tabular-nums">
@@ -1047,7 +1127,7 @@ function renderExpensesTab(analytics) {
 }
 
 /**
- * TAB 2: TRAVELERS (Address + Editable Est. Share for Adults ONLY; Excluded for Kids & Infants)
+ * TAB 2: TRAVELERS (Cute Avatars + Address + Auto-Rebalancing Adults-Only Est. Share)
  */
 function renderTravelersTab(analytics) {
   const budget = appStore.state.budget;
@@ -1058,13 +1138,21 @@ function renderTravelersTab(analytics) {
   if (!container) return;
 
   const counts = getTravelerCounts(budget);
+  const adultSplitById = new Map((analytics.travelerSplits || []).map((s) => [s.traveler.id, s]));
 
   if (summaryEl) {
+    const shareNoticeText = analytics.customShareOverByHome > 0.01
+      ? `Custom shares exceed trip total by <strong class="text-rose-200">${esc(formatMoney(analytics.customShareOverByHome, homeCur))}</strong>`
+      : analytics.hasCustomRebalance
+        ? `Remaining <strong class="text-emerald-200">${esc(formatMoney(analytics.remainingPoolHome, homeCur))}</strong> auto-balanced across other adult(s)`
+        : '';
+
     summaryEl.innerHTML = `
       <div class="flex flex-wrap items-center gap-2">
         <span class="px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-xs font-semibold text-sky-200 tabular-nums">${counts.adults} Adult${counts.adults === 1 ? '' : 's'}</span>
         <span class="px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-xs font-semibold text-amber-200 tabular-nums">${counts.kids} Kid${counts.kids === 1 ? '' : 's'}</span>
         <span class="px-3 py-1 rounded-full bg-rose-500/15 border border-rose-400/30 text-xs font-semibold text-rose-200 tabular-nums">${counts.infants} Infant${counts.infants === 1 ? '' : 's'}</span>
+        <span id="travelersShareNotice" class="${shareNoticeText ? '' : 'hidden'} px-2.5 py-1 rounded-full bg-black/35 border border-white/12 text-[11px] text-white/70 tabular-nums">${shareNoticeText}</span>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
         <button type="button" data-quick-add-trv="adult" class="px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-white/10 hover:bg-sky-500/25 border border-white/15 text-white transition-all cursor-pointer">+ Adult</button>
@@ -1082,7 +1170,7 @@ function renderTravelersTab(analytics) {
   if (travelers.length === 0) {
     container.innerHTML = `
       <div class="col-span-full rounded-2xl border border-dashed border-white/15 bg-black/25 p-7 text-center space-y-2.5">
-        <p class="text-xs sm:text-sm text-white/65">Add each traveler's name, address, age group, dietary notes, and estimated share.</p>
+        <p class="text-xs sm:text-sm text-white/65">Add each traveler's name, cute avatar, address, age group, dietary notes, and estimated share.</p>
         <button type="button" id="emptyAddTravelerBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-orange-500 to-sky-500 text-white cursor-pointer">+ Add First Traveler</button>
       </div>
     `;
@@ -1093,21 +1181,32 @@ function renderTravelersTab(analytics) {
   }
 
   container.innerHTML = travelers.map((trv, idx) => {
-    const colorMeta = TRAVELER_COLORS[trv.color] || TRAVELER_COLORS.sky;
     const grpMeta = TRAVELER_GROUPS[trv.group] || TRAVELER_GROUPS.adult;
     const isAdult = trv.group === 'adult';
-    const initials = (trv.name || 'T').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
     const addrMapUrl = trv.address ? getStopMapUrl(trv.address) : '';
-    const hasCustomShare = isAdult && trv.estShare !== null && trv.estShare !== '' && trv.estShare !== undefined && Number.isFinite(Number(trv.estShare));
+    const adultSplit = isAdult ? adultSplitById.get(trv.id) : null;
+    const isCustomShare = adultSplit?.shareSource === 'custom';
+    const isRemainingShare = adultSplit?.shareSource === 'remaining';
+    const placeholderNum = adultSplit ? formatInputNumber(adultSplit.totalShare, homeCur, budget) : '0.00';
+
+    const shareBadgeCls = isCustomShare
+      ? 'bg-sky-500/20 border-sky-400/40 text-sky-200'
+      : isRemainingShare
+        ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+        : 'bg-white/8 border-white/12 text-white/50';
+    const shareBadgeText = isCustomShare ? 'Custom' : isRemainingShare ? 'Auto Bal.' : 'Auto';
+    const shareInputTone = isCustomShare
+      ? 'border-sky-400/55 text-sky-100 placeholder:text-white/30 focus:ring-sky-400/50'
+      : isRemainingShare
+        ? 'border-emerald-400/45 text-emerald-100 placeholder:text-emerald-200/95 focus:ring-emerald-400/45'
+        : 'border-white/15 text-sky-100 placeholder:text-sky-200/70 focus:ring-sky-400/45';
 
     return `
       <article class="traveler-card group/trv rounded-2xl border border-white/12 bg-white/[0.035] hover:bg-white/[0.065] hover:border-white/25 p-3.5 sm:p-4 flex flex-col justify-between gap-3 transition-all duration-300 animate-fadeUp" style="animation-delay: ${idx * 45}ms;">
         <div class="space-y-3">
           <div class="flex items-start justify-between gap-2.5">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-11 h-11 rounded-2xl bg-gradient-to-br ${colorMeta.avatar} flex items-center justify-center text-sm font-extrabold text-slate-950 shadow-lg shrink-0">
-                ${esc(initials)}
-              </div>
+              ${renderTravelerAvatarHtml(trv, { size: 'lg' })}
               <div class="min-w-0">
                 <h4 class="text-sm sm:text-base font-bold text-white truncate">${esc(trv.name)}</h4>
                 <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
@@ -1178,7 +1277,10 @@ function renderTravelersTab(analytics) {
 
           ${isAdult ? `
             <div class="flex items-center gap-1.5">
-              <span class="text-[9px] font-bold uppercase tracking-wider text-white/50">Est. Share</span>
+              <div class="flex flex-col items-end leading-tight">
+                <span class="text-[9px] font-bold uppercase tracking-wider text-white/50">Est. Share</span>
+                <span data-trv-share-badge="${esc(trv.id)}" class="px-1.5 py-0.2 rounded-full border text-[9px] font-bold ${shareBadgeCls}">${shareBadgeText}</span>
+              </div>
               <div class="relative w-[92px]">
                 <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-sky-300/75">${esc(curSym)}</span>
                 <input
@@ -1186,13 +1288,20 @@ function renderTravelersTab(analytics) {
                   inputmode="decimal"
                   min="0"
                   step="any"
-                  placeholder="0.00"
-                  value="${hasCustomShare ? Number(trv.estShare) : ''}"
+                  placeholder="${esc(placeholderNum)}"
+                  value="${isCustomShare ? Number(trv.estShare) : ''}"
                   data-trv-est-share="${esc(trv.id)}"
                   aria-label="Estimated share for ${esc(trv.name)}"
-                  class="w-full rounded-xl border border-sky-400/25 bg-black/45 pl-6 pr-2 py-1 text-xs font-bold text-right text-sky-100 placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-sky-400/45 tabular-nums"
+                  title="Type a custom share to auto-calculate the remaining balance for other adult(s)"
+                  class="w-full rounded-xl border bg-black/45 pl-6 pr-2 py-1 text-xs font-bold text-right focus:outline-none focus:ring-2 tabular-nums transition-all ${shareInputTone}"
                 />
               </div>
+              <button
+                type="button"
+                data-reset-trv-share="${esc(trv.id)}"
+                title="Reset to automatic share"
+                class="${isCustomShare ? '' : 'hidden'} p-1 rounded-lg text-white/45 hover:text-sky-200 hover:bg-white/10 transition-colors cursor-pointer"
+              >${ICONS.refresh}</button>
             </div>
           ` : ''}
         </div>
@@ -1206,12 +1315,25 @@ function renderTravelersTab(analytics) {
 
   container.querySelectorAll('[data-trv-est-share]').forEach((inp) => {
     inp.addEventListener('input', () => {
-      const trv = travelers.find((t) => t.id === inp.dataset.trvEstShare);
-      if (!trv || trv.group !== 'adult') return;
+      const trvId = inp.dataset.trvEstShare;
       const raw = inp.value.trim();
-      trv.estShare = raw === '' ? null : Math.max(0, Number(raw) || 0);
-      renderSplitAndFxTab(getBudgetAnalytics(appStore.state));
+      applyAdultEstShare(budget, trvId, raw === '' ? null : Math.max(0, Number(raw) || 0));
+      const nextAnalytics = getBudgetAnalytics(appStore.state);
+      syncTravelerEstShareInputsInPlace(nextAnalytics, trvId);
+      renderSplitAndFxTab(nextAnalytics);
       scheduleCloudSave();
+    });
+  });
+
+  container.querySelectorAll('[data-reset-trv-share]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const trvId = btn.dataset.resetTrvShare;
+      applyAdultEstShare(budget, trvId, null);
+      const nextAnalytics = getBudgetAnalytics(appStore.state);
+      syncTravelerEstShareInputsInPlace(nextAnalytics);
+      renderSplitAndFxTab(nextAnalytics);
+      scheduleCloudSave();
+      showToast('Est. Share reset to auto');
     });
   });
 
@@ -1249,7 +1371,7 @@ function renderTravelersTab(analytics) {
 }
 
 /**
- * TAB 3: SPLIT & FX (All Travelers Spend Breakdown [Adults + Kids/Infants Direct] + Multi-Country FX Calculator)
+ * TAB 3: SPLIT & FX (All Travelers Spend Breakdown [Cute Avatars + Auto Balance] + Multi-Country FX Calculator)
  */
 let quickCalcState = {
   amount: 100,
@@ -1276,15 +1398,23 @@ function renderSplitAndFxTab(analytics) {
       const convText = formatMultiTripConversions(s.displayAmount, tripCurrencies, budget, { compact: true, maxShown: 2 });
 
       if (s.isAdult) {
-        const isCustom = s.customEstShare !== null;
+        const isCustom = s.shareSource === 'custom';
+        const isRemaining = s.shareSource === 'remaining';
         return `
           <div class="rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                <span class="w-2.5 h-2.5 rounded-full ${tc.dot} shrink-0"></span>
-                <span class="text-sm font-bold text-white truncate">${esc(s.traveler.name)}</span>
-                <span class="px-1.5 py-0.2 rounded-full border text-[9px] font-bold uppercase ${grpMeta.badge}">${esc(grpMeta.label)}</span>
-                ${isCustom ? `<span class="px-1.5 py-0.2 rounded-full bg-sky-500/18 border border-sky-400/35 text-[9px] font-bold text-sky-200">Custom</span>` : ''}
+              <div class="flex items-center gap-2 min-w-0">
+                ${renderTravelerAvatarHtml(s.traveler, { size: 'md' })}
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <span class="text-sm font-bold text-white truncate">${esc(s.traveler.name)}</span>
+                  <span class="px-1.5 py-0.2 rounded-full border text-[9px] font-bold uppercase ${grpMeta.badge}">${esc(grpMeta.label)}</span>
+                  ${isCustom
+                    ? `<span class="px-1.5 py-0.2 rounded-full bg-sky-500/18 border border-sky-400/35 text-[9px] font-bold text-sky-200">Custom</span>`
+                    : isRemaining
+                      ? `<span class="px-1.5 py-0.2 rounded-full bg-emerald-500/18 border border-emerald-400/35 text-[9px] font-bold text-emerald-200">Auto Bal.</span>`
+                      : ''
+                  }
+                </div>
               </div>
               <div class="text-right tabular-nums shrink-0">
                 <span class="text-sm font-bold text-white">${esc(formatMoney(s.displayAmount, homeCur))}</span>
@@ -1295,7 +1425,12 @@ function renderSplitAndFxTab(analytics) {
               <div class="h-full rounded-full bg-gradient-to-r ${tc.avatar} transition-all duration-500" style="width: ${barPct}%;"></div>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/55 tabular-nums">
-              <span>Direct: <strong class="text-white/80">${esc(formatMoney(s.directShare, homeCur))}</strong> · Shared: <strong class="text-white/80">${esc(formatMoney(s.sharedPortion, homeCur))}</strong>${s.forTotalHome > 0 ? ` · For ${esc(s.traveler.name)}: <strong class="text-orange-200">${esc(formatMoney(s.forTotalHome, homeCur))}</strong>` : ''}</span>
+              <span>
+                ${isRemaining
+                  ? `Remaining balance of <strong class="text-white/80">${esc(formatMoney(analytics.projectedTotalHome, homeCur))}</strong> trip total`
+                  : `Direct: <strong class="text-white/80">${esc(formatMoney(s.directShare, homeCur))}</strong> · Shared: <strong class="text-white/80">${esc(formatMoney(s.sharedPortion, homeCur))}</strong>`
+                }${s.forTotalHome > 0 ? ` · For ${esc(s.traveler.name)}: <strong class="text-orange-200">${esc(formatMoney(s.forTotalHome, homeCur))}</strong>` : ''}
+              </span>
               ${s.totalPaid > 0 ? `<span class="text-emerald-300 font-semibold">Paid: ${esc(formatMoney(s.totalPaid, homeCur))}</span>` : ''}
             </div>
           </div>
@@ -1305,11 +1440,13 @@ function renderSplitAndFxTab(analytics) {
       return `
         <div class="rounded-2xl bg-black/25 border border-dashed border-white/14 p-3.5 space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-              <span class="w-2.5 h-2.5 rounded-full ${tc.dot} shrink-0"></span>
-              <span class="text-sm font-bold text-white truncate">${esc(s.traveler.name)}</span>
-              <span class="px-1.5 py-0.2 rounded-full border text-[9px] font-bold uppercase ${grpMeta.badge}">${esc(grpMeta.label)}</span>
-              <span class="px-1.5 py-0.2 rounded-full bg-white/8 border border-white/12 text-[9px] font-semibold text-white/65">Direct Only</span>
+            <div class="flex items-center gap-2 min-w-0">
+              ${renderTravelerAvatarHtml(s.traveler, { size: 'md' })}
+              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span class="text-sm font-bold text-white truncate">${esc(s.traveler.name)}</span>
+                <span class="px-1.5 py-0.2 rounded-full border text-[9px] font-bold uppercase ${grpMeta.badge}">${esc(grpMeta.label)}</span>
+                <span class="px-1.5 py-0.2 rounded-full bg-white/8 border border-white/12 text-[9px] font-semibold text-white/65">Direct Only</span>
+              </div>
             </div>
             <div class="text-right tabular-nums shrink-0">
               <span class="text-sm font-bold ${s.displayAmount > 0 ? 'text-orange-200' : 'text-white/50'}">${esc(formatMoney(s.displayAmount, homeCur))}</span>
@@ -1338,8 +1475,14 @@ function renderSplitAndFxTab(analytics) {
           <div class="space-y-1.5">
             ${settlements.map((st) => `
               <div class="flex items-center justify-between gap-2 text-xs text-white">
-                <span><strong>${esc(st.from.name)}</strong> pays <strong>${esc(st.to.name)}</strong></span>
-                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 font-bold text-emerald-200 tabular-nums">${esc(formatMoney(st.amount, homeCur))}</span>
+                <span class="inline-flex flex-wrap items-center gap-1.5">
+                  ${renderTravelerAvatarHtml(st.from, { size: 'xs' })}
+                  <strong>${esc(st.from.name)}</strong>
+                  <span class="text-white/60">pays</span>
+                  ${renderTravelerAvatarHtml(st.to, { size: 'xs' })}
+                  <strong>${esc(st.to.name)}</strong>
+                </span>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 font-bold text-emerald-200 tabular-nums shrink-0">${esc(formatMoney(st.amount, homeCur))}</span>
               </div>
             `).join('')}
           </div>
@@ -1358,9 +1501,14 @@ function renderSplitAndFxTab(analytics) {
         <div class="flex items-center justify-between gap-2">
           <div>
             <h4 class="text-sm font-bold text-white">Spend Breakdown</h4>
-            <p class="text-[11px] text-white/55">Shows Adult shares plus Direct items tagged for Kids &amp; Infants.</p>
+            <p class="text-[11px] text-white/55">Shows Adult shares (with automatic remaining balance) plus Direct items tagged for Kids &amp; Infants.</p>
           </div>
         </div>
+        ${analytics.customShareOverByHome > 0.01 ? `
+          <div class="rounded-xl bg-rose-500/12 border border-rose-400/35 px-3 py-2 text-[11px] text-rose-200 tabular-nums">
+            Custom adult Est. Shares exceed the projected total by <strong>${esc(formatMoney(analytics.customShareOverByHome, homeCur))}</strong>.
+          </div>
+        ` : ''}
         <div class="space-y-2.5">${cardsHtml}</div>
         ${settleHtml}
       </div>
@@ -1593,4 +1741,5 @@ export function renderBudget() {
   renderExpensesTab(analytics);
   renderTravelersTab(analytics);
   renderSplitAndFxTab(analytics);
+  updateBudgetTotals(false);
 }

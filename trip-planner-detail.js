@@ -695,7 +695,7 @@ export function renderAll() {
 
 /**
  * ============================================================================
- * GLASSMORPHISM SPATIAL PDF ENGINE (Multi-Country FX, All Travelers & Direct Spend)
+ * GLASSMORPHISM SPATIAL PDF ENGINE (Multi-Country FX, All Travelers & Readiness Hub)
  * ============================================================================
  */
 function loadImageForCanvas(url, timeoutMs = 4500) {
@@ -925,6 +925,8 @@ function pdfSafeText(str) {
     .replace(/−/g, '-')
     .replace(/→/g, '->')
     .replace(/≈/g, '~')
+    .replace(/×/g, 'x')
+    .replace(/★/g, '*')
     .replace(/[“”]/g, '"')
     .replace(/[‘’]/g, "'");
 }
@@ -948,6 +950,14 @@ function pdfSafeMoney(amount, currencyCode = 'USD', budget = appStore.state?.bud
     return `${sign}${meta.symbol}${formatted}`;
   }
   return `${sign}${code} ${formatted}`;
+}
+
+function getPdfReadinessMilestone(percent, total) {
+  if (total === 0) return 'NO ITEMS YET';
+  if (percent === 100) return 'READY FOR TAKEOFF!';
+  if (percent >= 75) return 'ALMOST READY';
+  if (percent >= 26) return 'PACKING IN PROGRESS';
+  return 'JUST GETTING STARTED';
 }
 
 export async function buildTripPdfDocument(onProgress = () => {}) {
@@ -1804,28 +1814,32 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
     y = sy + 14;
   }
 
-  // ==================== READINESS CHECKLIST GLASS MODULE ====================
+  // ==================== READINESS CHECKLIST HUB GLASS MODULE ====================
   ensureSpace(100);
-  drawGlassCard(doc, margin, y, contentW, 46, 14, {
+  const milestoneText = getPdfReadinessMilestone(readiness.percent, readiness.total);
+  const priorityNote = readiness.priorityLeft > 0 ? ` • ${readiness.priorityLeft} MUST-HAVE LEFT` : '';
+
+  drawGlassCard(doc, margin, y, contentW, 48, 14, {
     fillRgb: [16, 19, 28],
     fillAlpha: 0.78,
     tintAlpha: 0.06,
-    borderAlpha: 0.24
+    borderRgb: readiness.percent === 100 && readiness.total > 0 ? [52, 211, 153] : [255, 255, 255],
+    borderAlpha: readiness.percent === 100 && readiness.total > 0 ? 0.42 : 0.24
   });
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.2);
-  doc.setTextColor(56, 189, 248);
-  doc.text('READINESS CHECKLIST', margin + 16, y + 15);
+  doc.setFontSize(7.1);
+  doc.setTextColor(readiness.percent === 100 && readiness.total > 0 ? 110 : 56, readiness.percent === 100 && readiness.total > 0 ? 231 : 189, readiness.percent === 100 && readiness.total > 0 ? 183 : 248);
+  doc.text(pdfSafeText(`READINESS HUB • ${milestoneText}${priorityNote}`), margin + 16, y + 15, { maxWidth: contentW - 180 });
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(255, 255, 255);
-  doc.text(`Trip Checklist (${readiness.done} of ${readiness.total} complete)`, margin + 16, y + 30);
+  doc.text(`Trip Checklist (${readiness.done} of ${readiness.total} complete)`, margin + 16, y + 31);
 
   const barW = 140;
   const barX = margin + contentW - barW - 16;
-  const barY = y + 20;
+  const barY = y + 22;
   setPdfAlpha(doc, 0.16);
   doc.setFillColor(255, 255, 255);
   doc.roundedRect(barX, barY, barW, 7, 3.5, 3.5, 'F');
@@ -1838,31 +1852,44 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
   doc.setTextColor(186, 230, 253);
   doc.text(`${readiness.percent}%`, barX + barW, barY - 4, { align: 'right' });
 
-  y += 54;
+  y += 56;
 
-  state.checklists.forEach((grp) => {
-    const rowsCount = Math.ceil(grp.items.length / 2);
+  (state.checklists || []).forEach((grp) => {
+    const grpItems = Array.isArray(grp.items) ? grp.items : [];
+    const gDone = grpItems.filter((i) => i.done).length;
+    const gTotal = grpItems.length;
+    const gAllDone = gTotal > 0 && gDone === gTotal;
+    const rowsCount = Math.ceil(gTotal / 2);
     const grpH = 26 + rowsCount * 16 + 10;
     ensureSpace(Math.min(grpH, 90));
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.2);
-    doc.setTextColor(253, 186, 116);
-    doc.text(pdfSafeText(grp.title.toUpperCase()), margin + 6, y + 8);
+    if (gAllDone) {
+      doc.setTextColor(110, 231, 183);
+    } else {
+      doc.setTextColor(253, 186, 116);
+    }
+    const grpStatusTag = `${gDone}/${gTotal}${gAllDone ? ' • ALL DONE' : ''}`;
+    doc.text(pdfSafeText(`${String(grp.title || 'Checklist').toUpperCase()}  (${grpStatusTag})`), margin + 6, y + 8);
     y += 14;
 
     const colW = (contentW - 10) / 2;
-    for (let i = 0; i < grp.items.length; i += 2) {
+    for (let i = 0; i < gTotal; i += 2) {
       ensureSpace(22);
-      const pair = [grp.items[i], grp.items[i + 1]].filter(Boolean);
+      const pair = [grpItems[i], grpItems[i + 1]].filter(Boolean);
       pair.forEach((it, colIdx) => {
         const ix = margin + colIdx * (colW + 10);
+        const isPriorityOpen = Boolean(it.priority) && !it.done;
+        const qtyNum = Math.max(1, Number(it.qty) || 1);
+        const trvName = it.travelerId ? travelerById.get(it.travelerId)?.name : '';
+
         drawGlassCard(doc, ix, y, colW, 18, 7, {
-          fillRgb: [14, 18, 28],
-          fillAlpha: 0.66,
+          fillRgb: isPriorityOpen ? [36, 28, 16] : [14, 18, 28],
+          fillAlpha: 0.68,
           tintAlpha: 0.03,
-          borderAlpha: it.done ? 0.28 : 0.14,
-          borderRgb: it.done ? [56, 189, 248] : [255, 255, 255],
+          borderAlpha: it.done ? 0.28 : isPriorityOpen ? 0.44 : 0.14,
+          borderRgb: it.done ? [56, 189, 248] : isPriorityOpen ? [251, 191, 36] : [255, 255, 255],
           topSheen: false
         });
 
@@ -1874,17 +1901,28 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
           doc.line(ix + 9.2, y + 9.2, ix + 11, y + 11);
           doc.line(ix + 11, y + 11, ix + 14.2, y + 7);
         } else {
-          setPdfAlpha(doc, 0.35);
-          doc.setDrawColor(255, 255, 255);
-          doc.setLineWidth(0.8);
+          setPdfAlpha(doc, isPriorityOpen ? 0.7 : 0.35);
+          doc.setDrawColor(isPriorityOpen ? 251 : 255, isPriorityOpen ? 191 : 255, isPriorityOpen ? 36 : 255);
+          doc.setLineWidth(0.85);
           doc.roundedRect(ix + 7, y + 4.5, 9, 9, 2.5, 2.5, 'S');
           setPdfAlpha(doc, 1);
         }
 
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8);
-        doc.setTextColor(it.done ? 148 : 241, it.done ? 163 : 245, it.done ? 184 : 249);
-        const labelTrunc = doc.splitTextToSize(pdfSafeText(it.text), colW - 26)[0] || '';
+        const prioPrefix = isPriorityOpen ? '* ' : '';
+        const qtySuffix = qtyNum > 1 ? ` (x${qtyNum})` : '';
+        const trvSuffix = trvName ? ` [${trvName}]` : '';
+        const fullItemText = pdfSafeText(`${prioPrefix}${it.text || ''}${qtySuffix}${trvSuffix}`);
+
+        doc.setFont('helvetica', isPriorityOpen ? 'bold' : 'normal');
+        doc.setFontSize(7.9);
+        if (it.done) {
+          doc.setTextColor(148, 163, 184);
+        } else if (isPriorityOpen) {
+          doc.setTextColor(254, 243, 199);
+        } else {
+          doc.setTextColor(241, 245, 249);
+        }
+        const labelTrunc = doc.splitTextToSize(fullItemText, colW - 26)[0] || '';
         doc.text(labelTrunc, ix + 21, y + 11.5);
       });
       y += 22;

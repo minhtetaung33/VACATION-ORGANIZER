@@ -42,7 +42,10 @@ import {
 
 import {
   getReadinessStats,
-  openChecklistCategoryModal
+  setChecklistPanelExpanded,
+  renderChecklist,
+  openChecklistCategoryModal,
+  openChecklistTemplatesModal
 } from './trip-checklist.js';
 
 import {
@@ -119,6 +122,9 @@ registerWeatherHooks({
   onWeatherUpdated: () => {
     renderForecastStrip();
     renderCarousel();
+    if (!document.activeElement?.closest('#checklistHubCard')) {
+      renderChecklist();
+    }
   }
 });
 
@@ -239,7 +245,24 @@ function bindGlobalEvents() {
   document.getElementById('budgetAddTravelerBtn')?.addEventListener('click', () => openTravelerModal(null, 'adult'));
   document.getElementById('addBudgetRowBtn')?.addEventListener('click', () => openBudgetModal(null));
 
-  document.getElementById('addChecklistCategoryBtn')?.addEventListener('click', () => openChecklistCategoryModal(null));
+  // Trip Readiness Hub (Checklist) Controls
+  document.getElementById('toggleChecklistBtn')?.addEventListener('click', () => {
+    setChecklistPanelExpanded(!appStore.checklistPanelExpanded);
+  });
+
+  document.getElementById('openChecklistTemplatesBtn')?.addEventListener('click', () => {
+    if (!appStore.checklistPanelExpanded) {
+      setChecklistPanelExpanded(true);
+    }
+    openChecklistTemplatesModal();
+  });
+
+  document.getElementById('addChecklistCategoryBtn')?.addEventListener('click', () => {
+    if (!appStore.checklistPanelExpanded) {
+      setChecklistPanelExpanded(true);
+    }
+    openChecklistCategoryModal(null);
+  });
 
   document.getElementById('toggleWeatherForecastBtn')?.addEventListener('click', () => {
     setWeatherPanelExpanded(!appStore.weatherPanelExpanded);
@@ -354,6 +377,7 @@ renderStaticIcons();
 setWeatherPanelExpanded(appStore.weatherPanelExpanded);
 setBookiPanelExpanded(appStore.bookiPanelExpanded);
 setNotesPanelExpanded(appStore.notesPanelExpanded);
+setChecklistPanelExpanded(appStore.checklistPanelExpanded);
 updateClock();
 setInterval(updateClock, 1000);
 bindGlobalEvents();

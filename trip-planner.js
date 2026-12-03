@@ -36,6 +36,34 @@ export const ICONS = {
     <!-- Little Sparkle -->
     <path d="M26.5 22.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4Z" fill="#fef08a"/>
   </svg>`,
+  checklistMascot: `<svg viewBox="0 0 32 32" fill="none" class="w-6 h-6">
+    <defs>
+      <linearGradient id="chkMascotGrad" x1="4" y1="6" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#34d399" />
+        <stop offset="52%" stop-color="#38bdf8" />
+        <stop offset="100%" stop-color="#fb923c" />
+      </linearGradient>
+    </defs>
+    <!-- Cute Suitcase Handle -->
+    <path d="M12 7.5V5.6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1.9" stroke="#bae6fd" stroke-width="1.8" stroke-linecap="round"/>
+    <!-- Rounded Carry-On Body -->
+    <rect x="4.5" y="7.5" width="23" height="20" rx="6.5" fill="url(#chkMascotGrad)" stroke="rgba(255,255,255,0.58)" stroke-width="1.2"/>
+    <!-- Soft Glass Shine -->
+    <path d="M9 10.2h7.5" stroke="rgba(255,255,255,0.58)" stroke-width="1.4" stroke-linecap="round"/>
+    <!-- Cute Smiling Face -->
+    <circle cx="12" cy="17.2" r="1.45" fill="#0f172a"/>
+    <circle cx="20" cy="17.2" r="1.45" fill="#0f172a"/>
+    <circle cx="12.5" cy="16.7" r="0.45" fill="#ffffff"/>
+    <circle cx="20.5" cy="16.7" r="0.45" fill="#ffffff"/>
+    <!-- Rosy Cheeks -->
+    <ellipse cx="9.6" cy="19.4" rx="1.5" ry="0.9" fill="rgba(255,228,230,0.68)"/>
+    <ellipse cx="22.4" cy="19.4" rx="1.5" ry="0.9" fill="rgba(255,228,230,0.68)"/>
+    <!-- Happy Smile -->
+    <path d="M13.6 20.4c1.2 1.45 3.6 1.45 4.8 0" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round"/>
+    <!-- Mini Checkmark Badge -->
+    <circle cx="25.5" cy="9.5" r="4.2" fill="#fde047" stroke="#0f172a" stroke-width="1"/>
+    <path d="M23.7 9.5l1.2 1.2 2.4-2.4" stroke="#0f172a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
   eye: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
   eyeOff: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`,
   highlighter: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>`,
@@ -105,7 +133,15 @@ export const ICONS = {
   calculator: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="16" y1="14" x2="16" y2="18"/><path d="M8 10h.01"/><path d="M12 10h.01"/><path d="M16 10h.01"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/></svg>`,
   shieldCheck: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`,
   refresh: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>`,
-  syncLink: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`
+  syncLink: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
+
+  // Trip Readiness Hub Packing Icons
+  suitcase: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><rect x="4" y="7" width="16" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M9 7v13"/><path d="M15 7v13"/></svg>`,
+  baby: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><circle cx="12" cy="13" r="8"/><path d="M9 12h.01"/><path d="M15 12h.01"/><path d="M10 16c.8.8 3.2.8 4 0"/><path d="M12 5c0-1.5 1.2-2.2 2-1.6"/></svg>`,
+  snowflake: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><path d="m19 5-14 14"/><path d="m5 5 14 14"/></svg>`,
+  medkit: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><line x1="12" y1="11" x2="12" y2="16"/><line x1="9.5" y1="13.5" x2="14.5" y2="13.5"/></svg>`,
+  sparkles: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><path d="m12 3-1.6 4.6L5.8 9.2l4.6 1.6L12 15.4l1.6-4.6 4.6-1.6-4.6-1.6L12 3Z"/><path d="M5 17l.8 2.2L8 20l-2.2.8L5 23l-.8-2.2L2 20l2.2-.8L5 17Z"/><path d="M19 14l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6.6-1.6Z"/></svg>`,
+  template: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7"/><path d="M14 17.5h7"/></svg>`
 };
 
 /**
@@ -809,6 +845,8 @@ export function createInitialState() {
       {
         id: 'bookings',
         title: 'Bookings & reservations',
+        icon: 'ticket',
+        theme: 'orange',
         items: [
           { id: 'b1', text: 'Riverside hotel · Nov 27', done: false },
           { id: 'b2', text: 'Palm Desert hotel · Nov 28–30 (2 nights)', done: false },
@@ -822,6 +860,8 @@ export function createInitialState() {
       {
         id: 'prep',
         title: 'Before leaving',
+        icon: 'suitcase',
+        theme: 'sky',
         items: [
           { id: 'p1', text: 'Confirm hotel check-in and late checkout times', done: false },
           { id: 'p2', text: 'Download tickets and save confirmation emails', done: false },
@@ -1095,6 +1135,8 @@ export function createNewDefaultTrip({
       {
         id: 'bookings',
         title: 'Bookings & reservations',
+        icon: 'ticket',
+        theme: 'orange',
         items: [
           { id: uid('c'), text: `Book hotel / stay in ${loc}`, done: false },
           { id: uid('c'), text: 'Reserve main activities & tickets', done: false },
@@ -1104,6 +1146,8 @@ export function createNewDefaultTrip({
       {
         id: 'prep',
         title: 'Before leaving',
+        icon: 'suitcase',
+        theme: 'sky',
         items: [
           { id: uid('c'), text: 'Check weather forecast & pack layers', done: false },
           { id: uid('c'), text: 'Download tickets & hotel confirmations', done: false },
@@ -1157,9 +1201,12 @@ export const appStore = {
   weatherPanelExpanded: true,
   bookiPanelExpanded: true,
   notesPanelExpanded: true,
+  checklistPanelExpanded: true,
+  checklistStatusFilter: 'all',   // 'all' | 'todo' | 'done' | 'priority'
+  checklistTravelerFilter: 'all', // 'all' | 'shared' | <travelerId>
   expandedBudgetIds: new Set(),
-  budgetActiveTab: 'expenses', // 'expenses' | 'travelers' | 'split'
-  budgetSourceFilter: 'all',   // 'all' | 'manual' | 'booki' | 'schedule'
+  budgetActiveTab: 'expenses',    // 'expenses' | 'travelers' | 'split'
+  budgetSourceFilter: 'all',      // 'all' | 'manual' | 'booki' | 'schedule'
   vaultTypeFilter: 'all',
   vaultStatusFilter: 'all',
   currentBackdropUrl: '',
@@ -1167,7 +1214,9 @@ export const appStore = {
   justCompletedEventId: null,
   justMovedReservationId: null,
   justHighlightedBudgetId: null,
-  justHighlightedResId: null
+  justHighlightedResId: null,
+  justCheckedItemId: null,
+  justCompletedGroupId: null
 };
 
 export function syncActiveTripRef() {
@@ -1262,6 +1311,8 @@ export function switchToTrip(tripId, silent = false) {
   appStore.showAllDays = false;
   appStore.vaultTypeFilter = 'all';
   appStore.vaultStatusFilter = 'all';
+  appStore.checklistStatusFilter = 'all';
+  appStore.checklistTravelerFilter = 'all';
   appStore.budgetActiveTab = 'expenses';
   appStore.budgetSourceFilter = 'all';
   appStore.expandedBudgetIds.clear();
@@ -1345,8 +1396,11 @@ function isPristineDefaultPayload(payloadStr) {
         trv?.docReady
     );
     if (anyCustomTraveler) return false;
-    const anyDone = (t?.checklists || []).some((g) => (g?.items || []).some((i) => i.done));
-    if (anyDone) return false;
+    if (!Array.isArray(t?.checklists) || t.checklists.length !== 2) return false;
+    const anyChecklistEdited = (t?.checklists || []).some((g) =>
+      (g?.items || []).some((i) => i.done || i.priority || Number(i.qty) > 1 || Boolean(i.travelerId))
+    );
+    if (anyChecklistEdited) return false;
     const anyFinalBudget = (t?.budget?.items || []).some(
       (i) =>
         (i?.final !== null && i?.final !== undefined && i?.final !== '') ||
@@ -1721,6 +1775,10 @@ export function renderStaticIcons() {
   setHtml('budgetCategoriesIcon', ICONS.palette);
   setHtml('budgetAddTravelerIcon', ICONS.userPlus);
   setHtml('budgetAddCostIcon', ICONS.plus);
+  setHtml('checklistHeaderIcon', ICONS.checklistMascot);
+  setHtml('toggleChecklistIcon', appStore.checklistPanelExpanded ? ICONS.eyeOff : ICONS.eye);
+  setHtml('openChecklistTemplatesIcon', ICONS.template);
+  setHtml('addChecklistCategoryIcon', ICONS.plus);
 }
 
 export function updateClock() {

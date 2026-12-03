@@ -2,6 +2,7 @@ import {
   ICONS,
   appStore,
   plannerHooks,
+  scheduleDashboardRefresh,
   esc,
   getCategoryMeta,
   getStopMapUrl,
@@ -99,12 +100,16 @@ function clearAllDragVisuals() {
 }
 
 /**
- * Two-Way Sync: Jump from a Mapify Pin Popup or Budget Badge straight to the Timeline Card
+ * Two-Way Sync: Jump from Mapify, Global Search, or Budget straight to the Schedule Timeline Card
  */
 export function scrollToTimelineEvent(dayId, eventId) {
   const days = appStore.state.days || [];
   const targetDayIdx = days.findIndex((d) => d.id === dayId);
   if (targetDayIdx === -1) return;
+
+  if (appStore.activeTab !== 'schedule') {
+    plannerHooks.setActiveTab('schedule', { preserveScroll: true });
+  }
 
   if (!appStore.showAllDays && appStore.activeCarouselIndex !== targetDayIdx) {
     appStore.activeCarouselIndex = targetDayIdx;
@@ -237,6 +242,7 @@ export function renderItinerary() {
 
   const tripStats = analyzeTripTimeline(state);
   renderMapify(tripStats);
+  scheduleDashboardRefresh();
 
   if (state.days.length === 0) {
     if (activeDayPill) activeDayPill.textContent = '0 Days';
@@ -561,7 +567,15 @@ export function renderItinerary() {
       if (action === 'toggle-fixed') detailHooks.toggleEventFixed(day, event);
       if (action === 'toggle-travel-mode') detailHooks.toggleEventTravelMode(day, event, mode);
       if (action === 'auto-fit-day') detailHooks.handleAutoFitDay(day);
-      if (action === 'focus-map') focusEventOnMap(day, event);
+      if (action === 'focus-map') {
+        const wasOnMapify = appStore.activeTab === 'mapify';
+        if (!wasOnMapify) {
+          plannerHooks.setActiveTab('mapify', { preserveScroll: true });
+          setTimeout(() => focusEventOnMap(day, event), 210);
+        } else {
+          focusEventOnMap(day, event);
+        }
+      }
       if (action === 'jump-budget') plannerHooks.scrollToBudgetRow('schedule', event);
     });
   });
@@ -683,7 +697,7 @@ export function renderItinerary() {
 }
 
 /**
- * Master Render Function (Refreshes All Dashboard Modules)
+ * Master Render Function (Refreshes All Dashboard & Tab Modules)
  */
 export function renderAll() {
   renderHero();
@@ -694,6 +708,7 @@ export function renderAll() {
   renderChecklist();
   renderBudget();
   renderNotes();
+  plannerHooks.renderDashboard();
 }
 
 /**

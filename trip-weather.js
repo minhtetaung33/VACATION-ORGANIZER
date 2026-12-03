@@ -2,7 +2,8 @@ import {
   ICONS,
   appStore,
   esc,
-  normalizeLocationCoords
+  normalizeLocationCoords,
+  scheduleDashboardRefresh
 } from './trip-planner.js';
 
 /**
@@ -874,6 +875,25 @@ export function renderSevenDayWeather(day, weatherData) {
   const meta = weatherCodeToMeta(activeCode, isNight);
   const daily = weatherData?.daily?.length ? weatherData.daily : buildFallback7DayForecast(day?.temp || '72°F');
 
+  // Share live weather + destination timezone with Dashboard Twin Card & Local Time Clock
+  appStore.activeWeatherData = {
+    dayId: day?.id || '',
+    location: locName,
+    temp: weatherData?.temp || day?.temp || '--°F',
+    code: activeCode,
+    isNight,
+    utcOffsetSeconds: Number.isFinite(Number(weatherData?.utcOffsetSeconds))
+      ? Number(weatherData.utcOffsetSeconds)
+      : null,
+    sunrise: weatherData?.sunrise || '',
+    sunset: weatherData?.sunset || '',
+    humidity: weatherData?.humidity ?? null,
+    wind: weatherData?.wind ?? null,
+    daily,
+    isLive: Boolean(weatherData)
+  };
+  scheduleDashboardRefresh();
+
   const locTag = document.getElementById('weatherLocationTag');
   const tempLarge = document.getElementById('weatherCurrentTempLarge');
   const condEl = document.getElementById('weatherCurrentCondition');
@@ -907,7 +927,7 @@ export function renderSevenDayWeather(day, weatherData) {
   if (dayNightBadge && dayNightDot && dayNightLabel) {
     dayNightBadge.className = isNight
       ? 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-400/20 border border-indigo-300/40 text-indigo-100 select-none transition-colors duration-500'
-      : 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-400/20 border border-amber-300/40 text-amber-100 select-none transition-colors duration-500';
+      : 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-400/20 border border-amber-300/35 text-amber-100 select-none transition-colors duration-500';
     dayNightDot.className = isNight
       ? 'w-1.5 h-1.5 rounded-full bg-indigo-300 shadow-[0_0_8px_rgba(165,180,252,0.9)]'
       : 'w-1.5 h-1.5 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.9)]';

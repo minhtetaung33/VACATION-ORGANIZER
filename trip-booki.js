@@ -4,6 +4,7 @@ import {
   CATEGORY_KEY_ALIASES,
   appStore,
   plannerHooks,
+  scheduleDashboardRefresh,
   uid,
   esc,
   resolveCategoryKey,
@@ -348,7 +349,7 @@ export function sanitizeRichNotesHtml(rawHtml) {
       }
 
       if (name === 'contenteditable') {
-        if (attr.value !== 'false') node.removeAttribute('contenteditable');
+        if (attr.value !== 'false') node.removeAttribute(attr.name);
         return;
       }
 
@@ -567,6 +568,9 @@ export function setNotesPanelExpanded(expanded) {
 
 export function scrollToReservationCard(reservationId) {
   if (!reservationId) return;
+  if (appStore.activeTab !== 'booki') {
+    plannerHooks.setActiveTab('booki', { preserveScroll: true });
+  }
   if (!appStore.bookiPanelExpanded) {
     setBookiPanelExpanded(true);
   }
@@ -617,6 +621,8 @@ export function renderReservations() {
   const catFiltersEl = document.getElementById('vaultCategoryFilters');
   const statusFiltersEl = document.getElementById('vaultStatusFilters');
   const container = document.getElementById('reservationsContainer');
+
+  scheduleDashboardRefresh();
 
   if (!container) return;
 

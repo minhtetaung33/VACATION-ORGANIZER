@@ -6,7 +6,7 @@ import {
 } from './trip-timeline-engine.js';
 
 /**
- * Crisp Inline SVG Icon Library (Shared Across Timeline, Booki, Budget, Checklist & Mapify)
+ * Crisp Inline SVG Icon Library (Shared Across Dashboard, Timeline, Booki, Budget, Checklist & Mapify)
  */
 export const ICONS = {
   booki: `<svg viewBox="0 0 32 32" fill="none" class="w-6 h-6">
@@ -148,7 +148,6 @@ export const ICONS = {
  * ============================================================================
  * UNIFIED SHARED CATEGORY SYSTEM (Day Schedule · Booki · Budget Estimator · Mapify)
  * ============================================================================
- * Creating a custom category anywhere immediately shares it across all modules.
  */
 export const UNIFIED_CATEGORIES = {
   hotel: {
@@ -360,7 +359,6 @@ export const UNIFIED_CATEGORIES = {
   }
 };
 
-// Keep CATEGORY_META alias exported for backwards compatibility with any modules importing it
 export const CATEGORY_META = UNIFIED_CATEGORIES;
 
 export const CATEGORY_KEY_ALIASES = {
@@ -461,9 +459,11 @@ export const CUSTOM_CATEGORY_ANIM_OPTIONS = [
  */
 export const plannerHooks = {
   renderAll: () => {},
+  renderDashboard: () => {},
   renderItinerary: () => {},
   renderBudget: () => {},
   renderReservations: () => {},
+  setActiveTab: () => {},
   updateBackdropForDay: () => {},
   syncLiveWeatherForActiveDay: () => {},
   prefetchAllDaysWeather: () => {},
@@ -500,6 +500,18 @@ export const plannerHooks = {
 
 export function registerPlannerHooks(overrides = {}) {
   Object.assign(plannerHooks, overrides);
+}
+
+/**
+ * Coalesced Dashboard Refresh Helper (Prevents Duplicate Renders Within the Same Frame)
+ */
+let dashboardRafId = null;
+export function scheduleDashboardRefresh() {
+  if (dashboardRafId !== null) return;
+  dashboardRafId = requestAnimationFrame(() => {
+    dashboardRafId = null;
+    plannerHooks.renderDashboard();
+  });
 }
 
 /**
@@ -893,9 +905,9 @@ export function createInitialState() {
       kids: 0,
       infants: 1,
       travelers: [
-        { id: 'trv-1', name: 'Traveler 1', group: 'adult', color: 'sky', address: '', estShare: null, dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false },
-        { id: 'trv-2', name: 'Traveler 2', group: 'adult', color: 'orange', address: '', estShare: null, dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false },
-        { id: 'trv-3', name: 'Baby', group: 'infant', color: 'rose', address: '', estShare: null, dietary: '', gearNeeds: 'Car seat · Stroller', loyalty: '', notes: '', docReady: false }
+        { id: 'trv-1', name: 'Traveler 1', group: 'adult', color: 'sky', avatar: 'bear', address: '', estShare: null, dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false },
+        { id: 'trv-2', name: 'Traveler 2', group: 'adult', color: 'orange', avatar: 'cat', address: '', estShare: null, dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false },
+        { id: 'trv-3', name: 'Baby', group: 'infant', color: 'rose', avatar: 'chick', address: '', estShare: null, dietary: '', gearNeeds: 'Car seat · Stroller', loyalty: '', notes: '', docReady: false }
       ],
       items: [
         { id: 'cost-1', category: 'hotel', label: 'Hotels (3 nights total)', currency: 'USD', estimated: 450, final: null, finalEntries: [], note: 'Riverside (1 night) + Palm Desert (2 nights)' },
@@ -1169,8 +1181,8 @@ export function createNewDefaultTrip({
       kids: 0,
       infants: 0,
       travelers: [
-        { id: uid('trv'), name: 'Traveler 1', group: 'adult', color: 'sky', address: '', estShare: null, dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false },
-        { id: uid('trv'), name: 'Traveler 2', group: 'adult', color: 'orange', address: '', estShare: null, dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false }
+        { id: uid('trv'), name: 'Traveler 1', group: 'adult', color: 'sky', avatar: 'bear', address: '', estShare: null, dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false },
+        { id: uid('trv'), name: 'Traveler 2', group: 'adult', color: 'orange', avatar: 'cat', address: '', estShare: null, dietary: '', gearNeeds: '', loyalty: '', notes: '', docReady: false }
       ],
       items: [
         { id: uid('cost'), category: 'hotel', label: 'Hotels / Stays', currency: 'USD', estimated: 350, final: null, finalEntries: [], note: hotelPlan },
@@ -1196,6 +1208,8 @@ export const appStore = {
   trips: [initialTrip],
   activeTripId: initialTrip.id,
   state: initialTrip,
+  activeTab: 'dashboard',         // 'dashboard' | 'schedule' | 'mapify' | 'booki' | 'budget' | 'checklist'
+  activeWeatherData: null,        // Latest live weather + timezone for active day
   activeCarouselIndex: 0,
   showAllDays: false,
   weatherPanelExpanded: true,
@@ -1299,6 +1313,7 @@ export function applyParsedPayload(parsed) {
 export function refreshTripTravelRoutes() {
   computeTripTravelLegs(appStore.state, () => {
     plannerHooks.renderItinerary();
+    scheduleDashboardRefresh();
   });
 }
 
@@ -1308,6 +1323,7 @@ export function switchToTrip(tripId, silent = false) {
   appStore.activeTripId = target.id;
   syncActiveTripRef();
   appStore.activeCarouselIndex = 0;
+  appStore.activeWeatherData = null;
   appStore.showAllDays = false;
   appStore.vaultTypeFilter = 'all';
   appStore.vaultStatusFilter = 'all';
@@ -1319,6 +1335,8 @@ export function switchToTrip(tripId, silent = false) {
 
   const track = document.getElementById('carouselTrack');
   if (track) track.dataset.dayIds = '';
+  const miniTrack = document.getElementById('dashMiniCarouselTrack');
+  if (miniTrack) miniTrack.dataset.dayIds = '';
 
   plannerHooks.syncBudgetFromSources({ silent: true });
   plannerHooks.updateBackdropForDay(appStore.state.days[0]);
@@ -1337,12 +1355,6 @@ export function switchToTrip(tripId, silent = false) {
  * ============================================================================
  * PROTECTED FIREBASE CLOUD SYNC + AUTOMATIC CLOUD & LOCAL BACKUP ENGINE
  * ============================================================================
- * Safeguards:
- *  1. Strict server-first hydration lock (never saves before initial getDoc).
- *  2. Never auto-overwrites Firestore when a snapshot is missing or empty.
- *  3. Pauses cloud saves on parse/network errors to prevent default overwrites.
- *  4. Automatically backs up previous cloud payload to "-backup" doc before saves.
- *  5. Mirrors valid snapshots & rolling history in localStorage for instant recovery.
  */
 const MY_FIREBASE_CONFIG = {
   apiKey: "AIzaSyD64AftmnfEjMWT2DgnzXGHZub_LIndU5I",
@@ -1461,6 +1473,9 @@ function refreshUiAfterHydration({ celebrate = false } = {}) {
   try {
     const track = document.getElementById('carouselTrack');
     if (track) track.dataset.dayIds = '';
+    const miniTrack = document.getElementById('dashMiniCarouselTrack');
+    if (miniTrack) miniTrack.dataset.dayIds = '';
+
     plannerHooks.syncBudgetFromSources({ silent: true });
     plannerHooks.renderAll();
     if (appStore.state.days[appStore.activeCarouselIndex]) {
@@ -1621,7 +1636,6 @@ export async function initCloudSync() {
   cloudSyncState = 'loading';
   updateSyncStatus('Connecting cloud...', 'info');
 
-  // 1. Pre-hydrate UI immediately from localStorage backup (read-only)
   const localBackup = loadLocalBackup();
   if (localBackup?.payload && !isPristineDefaultPayload(localBackup.payload)) {
     try {
@@ -1644,7 +1658,6 @@ export async function initCloudSync() {
     cloudDocRef = doc(db, 'tripPlanner', MY_TRIP_SYNC_ID);
     cloudBackupDocRef = doc(db, 'tripPlanner', `${MY_TRIP_SYNC_ID}-backup`);
 
-    // 2. Authoritative initial read BEFORE enabling any cloud writes
     const initialSnap = await getDoc(cloudDocRef);
 
     if (initialSnap.exists() && initialSnap.data()?.payload) {
@@ -1687,7 +1700,6 @@ export async function initCloudSync() {
       updateSyncStatus(localBackup ? 'Loaded local backup' : 'Cloud ready', 'saved');
     }
 
-    // 3. Attach real-time listener for multi-device sync (NEVER auto-writes on empty snapshot)
     onSnapshot(
       cloudDocRef,
       (snap) => {
@@ -1823,4 +1835,6 @@ export function renderHero() {
     const circumference = 100.53;
     ring.style.strokeDashoffset = String(circumference - (percent / 100) * circumference);
   }
+
+  scheduleDashboardRefresh();
 }

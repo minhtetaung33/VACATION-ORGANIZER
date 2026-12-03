@@ -2,13 +2,18 @@ import {
   appStore,
   registerPlannerHooks,
   renderStaticIcons,
-  updateClock,
   refreshTripTravelRoutes,
   initCloudSync,
   showToast,
   copyTextToClipboard,
   closeModal
 } from './trip-planner.js';
+
+import {
+  renderDashboard,
+  updateDashboardClock,
+  refreshMiniSpotlightLayout
+} from './trip-dashboard.js';
 
 import {
   registerWeatherHooks,
@@ -100,14 +105,73 @@ import {
   confirmResetPlanner
 } from './trip-planner-creator.js';
 
+const VALID_APP_TABS = ['dashboard', 'schedule', 'mapify', 'booki', 'budget', 'checklist'];
+
+/**
+ * Sync Focused Day vs All Days Toggle Pills Across Schedule & Mapify Tabs
+ */
+function syncMapifyScopeButtons() {
+  document.querySelectorAll('[data-mapify-scope]').forEach((btn) => {
+    const isAllBtn = btn.dataset.mapifyScope === 'all';
+    const isActive = isAllBtn ? appStore.showAllDays : !appStore.showAllDays;
+    btn.className = isActive
+      ? 'px-3 py-1 rounded-full text-xs font-semibold bg-white/20 text-white shadow cursor-pointer'
+      : 'px-3 py-1 rounded-full text-xs font-medium text-white/60 hover:text-white cursor-pointer';
+  });
+}
+
+/**
+ * Master Workspace Tab Switcher (Desktop Nav Bar + Mobile Bottom Dock + Smart Cross-Links)
+ */
+export function setActiveTab(tabKey, { preserveScroll = false } = {}) {
+  const nextTab = VALID_APP_TABS.includes(tabKey) ? tabKey : 'dashboard';
+  appStore.activeTab = nextTab;
+
+  // 1. Toggle Tab Panels
+  document.querySelectorAll('[data-tab-panel]').forEach((panel) => {
+    const isMatch = panel.dataset.tabPanel === nextTab;
+    panel.classList.toggle('hidden', !isMatch);
+  });
+
+  // 2. Sync Active Glow on Desktop Tabs & Mobile Bottom Dock
+  document.querySelectorAll('[data-app-tab]').forEach((btn) => {
+    const isActive = btn.dataset.appTab === nextTab;
+    btn.classList.toggle('is-active', isActive);
+    btn.setAttribute('aria-selected', String(isActive));
+  });
+
+  // 3. Close Global Search Dropdown When Navigating
+  document.getElementById('globalSearchResults')?.classList.add('hidden');
+
+  // 4. Tab-Specific Post-Switch Layout Refresh
+  if (nextTab === 'dashboard') {
+    renderDashboard();
+    requestAnimationFrame(() => refreshMiniSpotlightLayout());
+  } else if (nextTab === 'schedule') {
+    requestAnimationFrame(() => renderCarousel());
+  } else if (nextTab === 'mapify') {
+    syncMapifyScopeButtons();
+    requestAnimationFrame(() => {
+      invalidateMapifySize(true);
+      setTimeout(() => invalidateMapifySize(true), 140);
+    });
+  }
+
+  if (!preserveScroll) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
 /**
  * Connect Cross-Module Callbacks (Keeps All Module Imports Strictly One-Way)
  */
 registerPlannerHooks({
   renderAll,
+  renderDashboard,
   renderItinerary,
   renderBudget,
   renderReservations,
+  setActiveTab,
   updateBackdropForDay,
   syncLiveWeatherForActiveDay,
   prefetchAllDaysWeather,
@@ -129,6 +193,7 @@ registerWeatherHooks({
   onWeatherUpdated: () => {
     renderForecastStrip();
     renderCarousel();
+    renderDashboard();
     if (!document.activeElement?.closest('#checklistHubCard')) {
       renderChecklist();
     }
@@ -195,17 +260,36 @@ function bindMobileViewportGuards() {
 }
 
 /**
- * Bind Global UI Controls, Directional Touch Swipe & Keyboard Navigation
+ * Bind Global UI Controls, Tab Navigation, Touch Swipe & Keyboard Shortcuts
  */
 function bindGlobalEvents() {
+  // Primary Navigation Tabs (Top Glass Bar + Mobile Bottom Dock)
+  document.querySelectorAll('[data-app-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setActiveTab(btn.dataset.appTab);
+    });
+  });
+
+  // Quick Jump Buttons Inside Dashboard & Schedule Cards
+  document.querySelectorAll('[data-jump-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setActiveTab(btn.dataset.jumpTab);
+    });
+  });
+
+  // Top Bar & Trip Overview Controls
   document.getElementById('editHeroInlineBtn')?.addEventListener('click', () => openHeroModal('edit'));
   document.getElementById('addDayBtn')?.addEventListener('click', () => openDayModal(null));
+  document.querySelectorAll('[data-open-add-day]').forEach((btn) => {
+    btn.addEventListener('click', () => openDayModal(null));
+  });
   document.getElementById('addNewTripBtn')?.addEventListener('click', () => openHeroModal('create'));
   document.getElementById('switchTripsBtn')?.addEventListener('click', openTripsModal);
   document.getElementById('savePdfBtn')?.addEventListener('click', openSavePdfFlow);
   document.getElementById('resetPlannerBtn')?.addEventListener('click', confirmResetPlanner);
   document.getElementById('manageCategoriesBtn')?.addEventListener('click', () => openCustomCategoriesModal(null));
 
+  // Full 3D Spotlight Carousel Controls (Schedule Tab)
   document.getElementById('carouselPrevBtn')?.addEventListener('click', () => {
     setActiveCarouselIndex(appStore.activeCarouselIndex - 1);
   });
@@ -213,16 +297,23 @@ function bindGlobalEvents() {
     setActiveCarouselIndex(appStore.activeCarouselIndex + 1);
   });
 
-  document.getElementById('viewSingleBtn')?.addEventListener('click', () => {
-    appStore.showAllDays = false;
+  // Focused Day / All Days Scope Switchers (Schedule & Mapify Tabs Stay Synced)
+  const applyDayScope = (showAll) => {
+    appStore.showAllDays = Boolean(showAll);
+    syncMapifyScopeButtons();
     renderItinerary();
-  });
-  document.getElementById('viewAllBtn')?.addEventListener('click', () => {
-    appStore.showAllDays = true;
-    renderItinerary();
+    if (appStore.activeTab === 'mapify') {
+      requestAnimationFrame(() => invalidateMapifySize(true));
+    }
+  };
+
+  document.getElementById('viewSingleBtn')?.addEventListener('click', () => applyDayScope(false));
+  document.getElementById('viewAllBtn')?.addEventListener('click', () => applyDayScope(true));
+  document.querySelectorAll('[data-mapify-scope]').forEach((btn) => {
+    btn.addEventListener('click', () => applyDayScope(btn.dataset.mapifyScope === 'all'));
   });
 
-  // Booki Controls (Hide/Show Icon, Auto-Expand on Add Booking or Status Pill Click)
+  // Booki Controls
   document.getElementById('toggleBookiBtn')?.addEventListener('click', () => {
     setBookiPanelExpanded(!appStore.bookiPanelExpanded);
   });
@@ -277,6 +368,7 @@ function bindGlobalEvents() {
     openChecklistCategoryModal(null);
   });
 
+  // Dashboard 7-Day Weather Expand/Collapse Toggle
   document.getElementById('toggleWeatherForecastBtn')?.addEventListener('click', () => {
     setWeatherPanelExpanded(!appStore.weatherPanelExpanded);
   });
@@ -295,10 +387,14 @@ function bindGlobalEvents() {
     if (e.target.id === 'modalOverlay') closeModal();
   });
 
-  // Keyboard Navigation (Escape to close modal, Left/Right for 3D Carousel)
+  // Keyboard Navigation (Escape to close modal/search, Left/Right for Day Carousel)
   window.addEventListener('keydown', (e) => {
     const modalOpen = !document.getElementById('modalOverlay').classList.contains('hidden');
-    if (e.key === 'Escape' && modalOpen) return closeModal();
+    if (e.key === 'Escape') {
+      if (modalOpen) return closeModal();
+      document.getElementById('globalSearchResults')?.classList.add('hidden');
+      return;
+    }
     const activeEl = document.activeElement;
     if (
       modalOpen ||
@@ -307,11 +403,13 @@ function bindGlobalEvents() {
     ) {
       return;
     }
-    if (e.key === 'ArrowLeft') setActiveCarouselIndex(appStore.activeCarouselIndex - 1);
-    if (e.key === 'ArrowRight') setActiveCarouselIndex(appStore.activeCarouselIndex + 1);
+    if (appStore.activeTab === 'dashboard' || appStore.activeTab === 'schedule') {
+      if (e.key === 'ArrowLeft') setActiveCarouselIndex(appStore.activeCarouselIndex - 1);
+      if (e.key === 'ArrowRight') setActiveCarouselIndex(appStore.activeCarouselIndex + 1);
+    }
   });
 
-  // Directional Touch Swipe Support for 3D Carousel (Ignores Vertical Scrolling)
+  // Directional Touch Swipe Support for Full 3D Carousel (Schedule Tab)
   const stage = document.getElementById('carouselStage');
   let touchStartX = 0;
   let touchStartY = 0;
@@ -339,7 +437,6 @@ function bindGlobalEvents() {
       const dy = e.changedTouches[0].clientY - touchStartY;
       isSingleTouch = false;
 
-      // Only swipe carousel when movement is clearly horizontal
       if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
         setActiveCarouselIndex(appStore.activeCarouselIndex + (dx < 0 ? 1 : -1));
       }
@@ -355,13 +452,16 @@ function bindGlobalEvents() {
     { passive: true }
   );
 
-  // Recompute 3D spacing & Mapify viewport size on window resize or phone rotation
+  // Recompute 3D Carousels & Mapify Viewport on Resize / Phone Rotation
   let resizeTimer = null;
   const handleViewportChange = () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       renderCarousel();
-      invalidateMapifySize();
+      refreshMiniSpotlightLayout();
+      if (appStore.activeTab === 'mapify') {
+        invalidateMapifySize();
+      }
     }, 90);
   };
   window.addEventListener('resize', handleViewportChange);
@@ -374,7 +474,7 @@ function bindGlobalEvents() {
     }
   });
 
-  // Re-trigger automatic vacation fireworks when restoring the page from browser back/forward cache
+  // Re-trigger automatic vacation fireworks when restoring from browser back/forward cache
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) {
       checkAndCelebrateVacation({ resetTripGuard: true });
@@ -391,12 +491,14 @@ setWeatherPanelExpanded(appStore.weatherPanelExpanded);
 setBookiPanelExpanded(appStore.bookiPanelExpanded);
 setNotesPanelExpanded(appStore.notesPanelExpanded);
 setChecklistPanelExpanded(appStore.checklistPanelExpanded);
-updateClock();
-setInterval(updateClock, 1000);
+syncMapifyScopeButtons();
+updateDashboardClock();
+setInterval(updateDashboardClock, 1000);
 bindGlobalEvents();
 initRichNotesEditor();
 syncBudgetFromSources({ silent: true });
 updateBackdropForDay(appStore.state.days[appStore.activeCarouselIndex] || appStore.state.days[0]);
+setActiveTab(appStore.activeTab, { preserveScroll: true });
 renderAll();
 checkAndCelebrateVacation();
 prefetchAllDaysWeather();

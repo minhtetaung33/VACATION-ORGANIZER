@@ -2,6 +2,7 @@ import {
   ICONS,
   appStore,
   plannerHooks,
+  scheduleDashboardRefresh,
   uid,
   esc,
   getCategoryMeta,
@@ -65,6 +66,10 @@ export function scrollToBudgetRow(sourceType, sourceId) {
   const items = appStore.state?.budget?.items || [];
   const target = items.find((i) => i.sourceType === sourceType && i.sourceId === sourceId);
   if (!target) return;
+
+  if (appStore.activeTab !== 'budget') {
+    plannerHooks.setActiveTab('budget', { preserveScroll: true });
+  }
 
   appStore.budgetActiveTab = 'expenses';
   appStore.budgetSourceFilter = 'all';
@@ -169,7 +174,7 @@ function syncTravelerEstShareInputsInPlace(analytics, activeTravelerId = null) {
 
 /**
  * ============================================================================
- * LIVE TOTALS, BLENDED PROJECTION & HERO BUDGET PILL UPDATER
+ * LIVE TOTALS, BLENDED PROJECTION & HERO / DASHBOARD BUDGET PILL UPDATER
  * ============================================================================
  */
 export function updateRowDiffBadge(row) {
@@ -280,6 +285,7 @@ export function updateBudgetTotals(animateFinal = false) {
 
   syncTravelerEstShareInputsInPlace(analytics);
   renderSplitAndFxTab(analytics);
+  scheduleDashboardRefresh();
 }
 
 /**

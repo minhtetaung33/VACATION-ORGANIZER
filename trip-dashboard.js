@@ -44,7 +44,7 @@ import {
 
 /**
  * ============================================================================
- * INTERNAL DASHBOARD STATE (Attraction Slideshow, Weather Drawer & Search)
+ * INTERNAL DASHBOARD STATE (Attraction Slideshow, Top 7-Day Drawer & Search)
  * ============================================================================
  */
 const attractionGalleryCache = new Map();
@@ -59,8 +59,40 @@ const dashState = {
   activeHeroImgSlot: 'A',
   currentHeroSrc: '',
   eventsBound: false,
-  weatherSectionOpen: true
+  weatherSectionOpen: false // Always starts hidden; opens at the top when user clicks "7-Day"
 };
+
+/**
+ * Show or Hide the Top 7-Day Forecast Drawer on Dashboard
+ */
+export function setDashWeatherOpen(open, { scrollIntoView = false } = {}) {
+  dashState.weatherSectionOpen = Boolean(open);
+  const sec = document.getElementById('weatherForecastSection');
+  const topHideBtn = document.getElementById('toggleWeatherForecastBtn');
+  const toggleBtn = document.getElementById('dashToggleWeatherDrawerBtn');
+
+  if (sec) {
+    sec.classList.toggle('hidden', !dashState.weatherSectionOpen);
+  }
+
+  if (dashState.weatherSectionOpen) {
+    setWeatherPanelExpanded(true);
+    if (scrollIntoView && sec) {
+      sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  if (topHideBtn) {
+    topHideBtn.setAttribute('aria-expanded', String(dashState.weatherSectionOpen));
+  }
+
+  if (toggleBtn) {
+    toggleBtn.textContent = dashState.weatherSectionOpen ? 'Hide 7-Day' : '7-Day';
+    toggleBtn.className = dashState.weatherSectionOpen
+      ? 'px-2.5 py-0.5 rounded-full bg-sky-500/32 hover:bg-sky-500/45 border border-sky-300/60 text-[10px] font-bold text-white shadow-sm transition-all cursor-pointer shrink-0'
+      : 'px-2.5 py-0.5 rounded-full bg-white/12 hover:bg-sky-500/30 border border-white/18 text-[10px] font-bold text-sky-200 transition-all cursor-pointer shrink-0';
+  }
+}
 
 /**
  * ============================================================================
@@ -454,7 +486,7 @@ export function updateDashboardClock() {
 
 /**
  * ============================================================================
- * 3. MINI 3D DESTINATION SPOTLIGHT CAROUSEL (Bottom-Left Bento Slot)
+ * 3. MINI 3D DESTINATION SPOTLIGHT CAROUSEL (Frameless Bottom-Left Bento Row)
  * ============================================================================
  */
 function renderDashMiniSpotlight() {
@@ -488,7 +520,7 @@ function renderDashMiniSpotlight() {
         data-mini-card="${idx}"
         data-day-id="${esc(day.id)}"
         data-is-center="0"
-        class="group absolute w-[min(72vw,230px)] sm:w-[270px] h-[155px] sm:h-[172px] rounded-2xl overflow-hidden border border-white/25 bg-[#12141c] shadow-[0_18px_42px_rgba(0,0,0,0.62)] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] [transform-style:preserve-3d] will-change-transform cursor-pointer"
+        class="group absolute w-[min(70vw,224px)] sm:w-[266px] h-[152px] sm:h-[168px] rounded-2xl overflow-hidden border border-white/25 bg-[#12141c] shadow-[0_18px_42px_rgba(0,0,0,0.62)] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] [transform-style:preserve-3d] will-change-transform cursor-pointer"
       >
         <img
           data-mini-photo
@@ -497,11 +529,11 @@ function renderDashMiniSpotlight() {
           onerror="this.onerror=null;this.src='https://placehold.co/600x400/181920/ffffff?text=${encodeURIComponent(day.location || 'Day')}';"
           class="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
         />
-        <div class="absolute inset-0 bg-gradient-to-t from-black/88 via-black/32 to-black/15"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/32 to-black/15"></div>
 
         <div class="relative z-10 h-full p-3 flex flex-col justify-between">
           <div class="flex items-center justify-between gap-1.5">
-            <span data-mini-badge class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-black/50 border border-white/20 backdrop-blur-md text-white">
+            <span data-mini-badge class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-black/55 border border-white/20 backdrop-blur-md text-white">
               ${esc(day.shortDay || `DAY ${idx + 1}`)} · ${esc(day.shortDate || '')}
             </span>
             <span data-mini-temp class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-white/18 border border-white/20 backdrop-blur-md text-orange-100 tabular-nums">
@@ -512,7 +544,7 @@ function renderDashMiniSpotlight() {
           <div class="space-y-0.5">
             <div data-mini-loc class="text-[9px] font-bold uppercase tracking-widest text-sky-300 truncate">${esc(day.location || '')}</div>
             <h4 data-mini-title class="text-xs sm:text-sm font-bold text-white leading-snug truncate">${esc(day.title)}</h4>
-            <div class="flex items-center justify-between gap-2 text-[10px] text-white/70">
+            <div class="flex items-center justify-between gap-2 text-[10px] text-white/75">
               <span data-mini-stops class="truncate">${day.events.length} stop${day.events.length === 1 ? '' : 's'}</span>
               <span data-mini-open class="text-sky-300 font-semibold shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">View →</span>
             </div>
@@ -533,7 +565,7 @@ function renderDashMiniSpotlight() {
     });
   }
 
-  const stepX = isMobile ? Math.round(Math.min(160, Math.max(120, vw * 0.44))) : 210;
+  const stepX = isMobile ? Math.round(Math.min(155, Math.max(118, vw * 0.43))) : 216;
 
   track.querySelectorAll('[data-mini-card]').forEach((card, idx) => {
     const day = days[idx];
@@ -548,9 +580,9 @@ function renderDashMiniSpotlight() {
     const isHidden = absOff > 1;
     const xShift = offset * stepX;
     const zShift = isCenter ? 22 : -110 * absOff;
-    const rotY = offset * (isMobile ? -15 : -24);
-    const scale = isCenter ? 1 : Math.max(0.78, 1 - absOff * 0.14);
-    const opacity = isHidden ? 0 : (isCenter ? 1 : 0.64);
+    const rotY = offset * (isMobile ? -15 : -22);
+    const scale = isCenter ? 1 : Math.max(0.8, 1 - absOff * 0.13);
+    const opacity = isHidden ? 0 : (isCenter ? 1 : 0.68);
     const zIndex = 30 - absOff * 10;
 
     card.dataset.miniCard = String(idx);
@@ -561,7 +593,7 @@ function renderDashMiniSpotlight() {
     card.style.zIndex = String(zIndex);
     card.style.pointerEvents = isHidden ? 'none' : 'auto';
     card.classList.toggle('ring-1', isCenter);
-    card.classList.toggle('ring-orange-300/60', isCenter);
+    card.classList.toggle('ring-orange-300/65', isCenter);
 
     const photoEl = card.querySelector('[data-mini-photo]');
     const nextPhoto = getCardPhotoUrl(day);
@@ -629,7 +661,10 @@ function renderDashWeatherTwinCard(day) {
   if (descEl) descEl.textContent = weather ? meta.desc : 'Syncing sky…';
   if (tempEl) tempEl.textContent = tempDisplay;
   if (toggleBtn) {
-    toggleBtn.textContent = dashState.weatherSectionOpen ? '7-Day ✓' : '7-Day';
+    toggleBtn.textContent = dashState.weatherSectionOpen ? 'Hide 7-Day' : '7-Day';
+    toggleBtn.className = dashState.weatherSectionOpen
+      ? 'px-2.5 py-0.5 rounded-full bg-sky-500/32 hover:bg-sky-500/45 border border-sky-300/60 text-[10px] font-bold text-white shadow-sm transition-all cursor-pointer shrink-0'
+      : 'px-2.5 py-0.5 rounded-full bg-white/12 hover:bg-sky-500/30 border border-white/18 text-[10px] font-bold text-sky-200 transition-all cursor-pointer shrink-0';
   }
 }
 
@@ -644,7 +679,6 @@ function renderDashBookingTwinCard() {
   const confirmed = list.filter((r) => r.status === 'confirmed');
   const priorityList = confirmed.length > 0 ? confirmed : list;
 
-  // Prefer flight, then hotel, then first upcoming booking
   const featured =
     priorityList.find((r) => r.type === 'flight') ||
     priorityList.find((r) => r.type === 'hotel') ||
@@ -678,7 +712,7 @@ function renderDashBookingTwinCard() {
   if (kickerEl) kickerEl.textContent = (tMeta.shortLabel || 'BOOKI').toUpperCase();
 
   bodyEl.innerHTML = `
-    <button type="button" data-dash-open-res="${esc(featured.id)}" class="w-full text-left group/bk space-y-1 cursor-pointer">
+    <button type="button" data-dash-open-res="${esc(featured.id)}" class="w-full text-left group/bk space-y-0.5 cursor-pointer">
       <div class="flex items-center justify-between gap-1.5">
         <span class="text-[10px] text-sky-200/85 font-semibold truncate tabular-nums">${esc(startFmt || featured.provider || 'Scheduled')}</span>
         <span class="w-2 h-2 rounded-full shrink-0 ${sMeta.dotClass}" title="${esc(sMeta.label)}"></span>
@@ -707,26 +741,18 @@ function renderDashBookingTwinCard() {
 
 /**
  * ============================================================================
- * 5. DOTTED-MATRIX WORLD DESTINATIONS MAP (Vector SVG Matching Reference Image)
+ * 5. DOTTED-MATRIX WORLD DESTINATIONS MAP (Vector SVG)
  * ============================================================================
  */
 const WORLD_LAND_POLYGONS = [
-  // North America
   [[-168, 66], [-140, 70], [-95, 72], [-75, 62], [-60, 48], [-74, 40], [-81, 25], [-90, 20], [-83, 9], [-98, 15], [-112, 24], [-125, 42], [-148, 60]],
-  // Greenland
   [[-55, 60], [-20, 68], [-22, 82], [-58, 78]],
-  // South America
   [[-80, 10], [-62, 11], [-35, -6], [-40, -23], [-58, -38], [-68, -55], [-75, -45], [-72, -18], [-81, -5]],
-  // Europe
   [[-10, 36], [28, 36], [42, 46], [52, 66], [24, 71], [5, 61], [-9, 44]],
-  // Africa
   [[-17, 15], [-6, 35], [10, 37], [34, 31], [51, 12], [41, -12], [28, -34], [18, -34], [10, -6], [-14, 5]],
-  // Asia
   [[28, 41], [62, 70], [135, 72], [170, 65], [142, 44], [122, 31], [108, 12], [98, 16], [80, 8], [67, 24], [52, 24], [36, 30]],
-  // Japan / Southeast Asia islands
   [[130, 31], [145, 44], [146, 38], [135, 30]],
   [[96, 5], [128, -1], [126, -9], [104, -7]],
-  // Australia
   [[114, -22], [130, -12], [153, -25], [148, -38], [131, -32], [115, -34]]
 ];
 
@@ -792,7 +818,6 @@ function renderDashDottedMap(tripStats) {
       : `${days.length} day${days.length === 1 ? '' : 's'}`;
   }
 
-  // Gather unique day destination pins
   const pins = [];
   days.forEach((d, idx) => {
     const coords = d?.locationCoords || resolveCachedCoords(d?.location);
@@ -807,7 +832,6 @@ function renderDashDottedMap(tripStats) {
     });
   });
 
-  // Build route arc between pins if spread out
   let arcsSvg = '';
   for (let i = 0; i < pins.length - 1; i++) {
     const a = pins[i];
@@ -820,7 +844,6 @@ function renderDashDottedMap(tripStats) {
     }
   }
 
-  // Render glowing destination markers
   const pinsSvg = pins.map((p) => {
     const color = p.isActive ? '#fb923c' : '#38bdf8';
     return `
@@ -831,7 +854,6 @@ function renderDashDottedMap(tripStats) {
     `;
   }).join('');
 
-  // Floating glass mini preview card over the dotted map (matching reference image!)
   const activePhoto = activeDay ? getCardPhotoUrl(activeDay) : REAL_CARD_BACKDROPS.desert;
   const activeStopCount = activeDay?.events?.length || 0;
 
@@ -842,13 +864,12 @@ function renderDashDottedMap(tripStats) {
       ${pinsSvg}
     </svg>
 
-    <!-- Floating Frosted Active Destination Card -->
     ${activeDay ? `
-      <div class="absolute right-3 bottom-3 max-w-[235px] rounded-2xl bg-[#161b28]/92 backdrop-blur-xl border border-white/22 p-2 pr-3 shadow-2xl flex items-center gap-2.5 pointer-events-none">
+      <div class="absolute right-2.5 bottom-2.5 max-w-[230px] rounded-2xl bg-[#161b28]/92 backdrop-blur-xl border border-white/22 p-2 pr-3 shadow-2xl flex items-center gap-2.5 pointer-events-none">
         <img
           src="${esc(activePhoto)}"
           alt="${esc(activeDay.location || 'Stop')}"
-          class="w-11 h-11 rounded-xl object-cover border border-white/20 shrink-0"
+          class="w-10 h-10 rounded-xl object-cover border border-white/20 shrink-0"
         />
         <div class="min-w-0">
           <div class="text-[9px] font-bold uppercase tracking-wider text-orange-300 truncate">${esc(activeDay.tag || activeDay.shortDay || 'Active Stop')}</div>
@@ -873,14 +894,12 @@ function renderDashGoalsAndBadges(tripStats) {
 
   const circumference = 100.53;
 
-  // Ring 1: Checklist Ready % (Syncs #heroProgressRing & #heroProgressPct)
   const readyPct = readiness.percent || 0;
   const readyRing = document.getElementById('heroProgressRing');
   const readyPctEl = document.getElementById('heroProgressPct');
   if (readyRing) readyRing.style.strokeDashoffset = String(circumference - (readyPct / 100) * circumference);
   if (readyPctEl) readyPctEl.textContent = `${readyPct}%`;
 
-  // Ring 2: Itinerary Stops Done
   const totalStops = tripStats.totalEvents || 0;
   const doneStops = tripStats.completedCount || 0;
   const stopsPct = totalStops > 0 ? Math.round((doneStops / totalStops) * 100) : 0;
@@ -889,7 +908,6 @@ function renderDashGoalsAndBadges(tripStats) {
   if (stopsRing) stopsRing.style.strokeDashoffset = String(circumference - (stopsPct / 100) * circumference);
   if (stopsVal) stopsVal.textContent = `${doneStops}/${totalStops}`;
 
-  // Ring 3: Budget Used %
   const budgetPct = budgetStats.estTotalHome > 0 && budgetStats.itemsWithFinalCount > 0
     ? Math.min(100, Math.round((budgetStats.finTotalHome / budgetStats.estTotalHome) * 100))
     : 0;
@@ -898,7 +916,6 @@ function renderDashGoalsAndBadges(tripStats) {
   if (budgetRing) budgetRing.style.strokeDashoffset = String(circumference - (budgetPct / 100) * circumference);
   if (budgetPctEl) budgetPctEl.textContent = `${budgetPct}%`;
 
-  // Overall Preparation Goal Bar (Weighted across Checklist, Confirmed Bookings & Stops)
   const bookingPct = reservations.length > 0 ? Math.round((confirmedRes / reservations.length) * 100) : readyPct;
   const overallPct = Math.round((readyPct * 0.5) + (bookingPct * 0.25) + (stopsPct * 0.25));
 
@@ -907,7 +924,6 @@ function renderDashGoalsAndBadges(tripStats) {
   if (overallPctEl) overallPctEl.textContent = `${overallPct}%`;
   if (overallBarEl) overallBarEl.style.width = `${overallPct}%`;
 
-  // Live Status Badges on Top Navigation Tabs
   const schedBadge = document.getElementById('tabBadgeSchedule');
   if (schedBadge) {
     if (tripStats.warningCount > 0) {
@@ -938,7 +954,6 @@ function renderDashGoalsAndBadges(tripStats) {
     }
   }
 
-  // Top-Right Cute Traveler Avatars Stack
   const avatarStack = document.getElementById('topBarTravelerAvatars');
   if (avatarStack) {
     const travelers = Array.isArray(appStore.state?.budget?.travelers) ? appStore.state.budget.travelers : [];
@@ -977,7 +992,6 @@ function runGlobalSearch(rawQuery) {
   const state = appStore.state;
   const hits = [];
 
-  // 1. Search Days & Schedule Stops
   (state.days || []).forEach((day, dIdx) => {
     const dayBlob = `${day.title || ''} ${day.location || ''} ${day.subtitle || ''} ${day.tag || ''}`.toLowerCase();
     if (dayBlob.includes(q)) {
@@ -1008,7 +1022,6 @@ function runGlobalSearch(rawQuery) {
     });
   });
 
-  // 2. Search Booki Bookings
   (state.reservations || []).forEach((res) => {
     const blob = `${res.title || ''} ${res.provider || ''} ${res.location || ''} ${res.confirmationNumber || ''} ${res.notes || ''}`.toLowerCase();
     if (blob.includes(q)) {
@@ -1024,7 +1037,6 @@ function runGlobalSearch(rawQuery) {
     }
   });
 
-  // 3. Search Budget Items & Travelers
   const homeCur = state.budget?.homeCurrency || 'USD';
   (state.budget?.items || []).forEach((item) => {
     const subText = (item.finalEntries || []).map((e) => e.detail).join(' ');
@@ -1072,7 +1084,6 @@ function runGlobalSearch(rawQuery) {
     }
   });
 
-  // 4. Search Checklist Items
   (state.checklists || []).forEach((grp) => {
     (grp.items || []).forEach((it) => {
       if (String(it.text || '').toLowerCase().includes(q) || String(grp.title || '').toLowerCase().includes(q)) {
@@ -1129,6 +1140,9 @@ function runGlobalSearch(rawQuery) {
 function bindDashboardControlsOnce() {
   if (dashState.eventsBound) return;
   dashState.eventsBound = true;
+
+  // Ensure Top 7-Day Forecast Drawer Starts Hidden
+  setDashWeatherOpen(false);
 
   // Hero Slideshow Controls
   document.getElementById('dashSlidePrev')?.addEventListener('click', () => {
@@ -1187,18 +1201,9 @@ function bindDashboardControlsOnce() {
     }
   }, { passive: true });
 
-  // Weather Twin Card "7-Day" Toggle Button
+  // Weather Twin Card "7-Day" Button -> Opens/Closes Full 7-Day Forecast at the Top
   document.getElementById('dashToggleWeatherDrawerBtn')?.addEventListener('click', () => {
-    const sec = document.getElementById('weatherForecastSection');
-    if (!sec) return;
-    dashState.weatherSectionOpen = !dashState.weatherSectionOpen;
-    sec.classList.toggle('hidden', !dashState.weatherSectionOpen);
-    if (dashState.weatherSectionOpen) {
-      setWeatherPanelExpanded(true);
-      sec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-    const activeDay = appStore.state?.days?.[appStore.activeCarouselIndex] || appStore.state?.days?.[0];
-    renderDashWeatherTwinCard(activeDay);
+    setDashWeatherOpen(!dashState.weatherSectionOpen, { scrollIntoView: !dashState.weatherSectionOpen });
   });
 
   // Dotted Map Click -> Opens Full Mapify Tab

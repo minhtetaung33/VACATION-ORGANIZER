@@ -56,7 +56,7 @@
               '50%': { transform: 'translateY(-4px)' },
             },
             slideDown: {
-              '0%': { opacity: '0', transform: 'translateY(-8px) scale(0.98)' },
+              '0%': { opacity: '0', transform: 'translateY(-10px) scale(0.985)' },
               '100%': { opacity: '1', transform: 'translateY(0) scale(1)' },
             },
             rowEnter: {
@@ -111,7 +111,7 @@
             blinkColon: 'blinkColon 1s ease-in-out infinite',
             tickPop: 'tickPop 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
             floatGentle: 'floatGentle 4.5s ease-in-out infinite',
-            slideDown: 'slideDown 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            slideDown: 'slideDown 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards',
             rowEnter: 'rowEnter 0.34s cubic-bezier(0.16, 1, 0.3, 1) forwards',
             budgetPop: 'budgetPop 0.32s cubic-bezier(0.16, 1, 0.3, 1)',
             sunSpin: 'sunSpin 16s linear infinite',
@@ -159,19 +159,19 @@
     <!-- FLOATING FROSTED GLASS APPLICATION WINDOW -->
     <div class="glass-app-frame relative rounded-[24px] sm:rounded-[34px] border border-white/18 bg-[#121620]/58 backdrop-blur-2xl shadow-[0_32px_90px_rgba(0,0,0,0.62)] overflow-visible">
 
-      <!-- TOP GLASS NAVIGATION BAR -->
-      <header class="sticky top-0 z-30 rounded-t-[24px] sm:rounded-t-[34px] bg-[#141925]/72 backdrop-blur-2xl border-b border-white/12 px-3.5 sm:px-6 py-3 sm:py-3.5">
-        <div class="flex flex-wrap items-center justify-between gap-3">
+      <!-- TOP GLASS NAVIGATION BAR (Single Crisp Aligned Row on Desktop) -->
+      <header class="sticky top-0 z-30 rounded-t-[24px] sm:rounded-t-[34px] bg-[#141925]/74 backdrop-blur-2xl border-b border-white/12 px-3.5 sm:px-5 lg:px-6 py-2.5 sm:py-3">
+        <div class="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 lg:gap-3">
 
           <!-- Left: Brand Identity & Trips Switcher -->
-          <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
             <button
               type="button"
               data-app-tab="dashboard"
               class="group inline-flex items-center gap-2 cursor-pointer shrink-0 focus:outline-none"
               title="Back to Dashboard"
             >
-              <span class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-orange-400 via-rose-400 to-sky-400 p-[1.5px] shadow-lg shadow-orange-500/20 flex items-center justify-center">
+              <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-400 via-rose-400 to-sky-400 p-[1.5px] shadow-lg shadow-orange-500/20 flex items-center justify-center">
                 <span class="w-full h-full rounded-[10px] bg-[#121620]/90 flex items-center justify-center text-orange-300 group-hover:scale-105 transition-transform">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
                     <path d="M12 2 19 9l-7 13L5 9l7-7Z"/>
@@ -179,18 +179,18 @@
                   </svg>
                 </span>
               </span>
-              <span class="text-sm sm:text-base font-extrabold tracking-tight">
+              <span class="text-sm sm:text-[15px] font-extrabold tracking-tight">
                 <span class="bg-gradient-to-r from-orange-300 to-amber-200 bg-clip-text text-transparent">Trip</span><span class="text-white">Plan</span>
               </span>
             </button>
 
-            <span class="hidden sm:inline-block w-px h-5 bg-white/15"></span>
+            <span class="hidden sm:inline-block w-px h-4 bg-white/15"></span>
 
             <button
               id="switchTripsBtn"
               type="button"
               title="View & Switch Saved Trips"
-              class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/15 text-white/95 transition-all cursor-pointer shrink-0"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/15 text-white/95 transition-all cursor-pointer shrink-0"
             >
               <span id="switchTripsIcon" class="w-3.5 h-3.5 flex items-center justify-center text-sky-300"></span>
               <span class="hidden sm:inline">Trips</span>
@@ -203,7 +203,7 @@
             id="desktopTabNav"
             role="tablist"
             aria-label="Main workspace tabs"
-            class="hidden md:flex items-center gap-1 p-1 rounded-full bg-black/32 border border-white/12 backdrop-blur-xl"
+            class="hidden md:flex items-center gap-0.5 xl:gap-1 p-1 rounded-full bg-black/32 border border-white/12 backdrop-blur-xl shrink-0"
           >
             <button type="button" role="tab" aria-selected="true" data-app-tab="dashboard" class="app-nav-tab is-active">
               <span class="app-nav-tab__icon">
@@ -251,11 +251,11 @@
             </button>
           </nav>
 
-          <!-- Right: Global Search Bar + Action Icons + Cute Traveler Avatars -->
-          <div class="flex items-center gap-1.5 sm:gap-2 flex-1 md:flex-none justify-end min-w-0">
-            <!-- Global Search Input (Matches Reference Image Top-Right) -->
-            <div id="globalSearchWrap" class="relative flex-1 sm:flex-none sm:w-48 lg:w-56 max-w-[240px]">
-              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/50">
+          <!-- Right: Global Search Bar + Compact Action Icons + Cute Traveler Avatars -->
+          <div class="flex items-center gap-1.5 flex-1 md:flex-none justify-end min-w-0">
+            <!-- Global Search Input -->
+            <div id="globalSearchWrap" class="relative flex-1 sm:flex-none sm:w-40 lg:w-36 xl:w-48 max-w-[210px]">
+              <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-white/50">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               </span>
               <input
@@ -264,13 +264,13 @@
                 autocomplete="off"
                 placeholder="Search trip..."
                 aria-label="Search stops, bookings, expenses, and checklist"
-                class="w-full h-9 rounded-full bg-white/10 hover:bg-white/14 focus:bg-black/45 border border-white/16 focus:border-sky-400/55 pl-8 pr-7 text-xs text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-sky-400/30 transition-all"
+                class="w-full h-8 rounded-full bg-white/10 hover:bg-white/14 focus:bg-black/45 border border-white/16 focus:border-sky-400/55 pl-8 pr-6 text-xs text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-sky-400/30 transition-all"
               />
               <button
                 id="globalSearchClear"
                 type="button"
                 aria-label="Clear search"
-                class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white/12 hover:bg-white/25 text-white/70 hover:text-white items-center justify-center cursor-pointer"
+                class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white/12 hover:bg-white/25 text-white/70 hover:text-white items-center justify-center cursor-pointer"
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" class="w-3 h-3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
@@ -282,15 +282,15 @@
               ></div>
             </div>
 
-            <!-- Quick Action Glass Buttons -->
+            <!-- Compact Quick Action Glass Buttons -->
             <button
               id="addNewTripBtn"
               type="button"
               title="Create New Trip"
               aria-label="Create New Trip"
-              class="w-9 h-9 rounded-full bg-white/10 hover:bg-gradient-to-r hover:from-orange-500/85 hover:to-sky-500/85 border border-white/16 hover:border-white/35 flex items-center justify-center text-white/90 hover:text-white transition-all hover:scale-105 active:scale-95 cursor-pointer shrink-0"
+              class="w-8 h-8 rounded-full bg-white/10 hover:bg-gradient-to-r hover:from-orange-500/85 hover:to-sky-500/85 border border-white/16 hover:border-white/35 flex items-center justify-center text-white/90 hover:text-white transition-all hover:scale-105 active:scale-95 cursor-pointer shrink-0"
             >
-              <span id="addNewTripIcon" class="w-4 h-4 flex items-center justify-center"></span>
+              <span id="addNewTripIcon" class="w-3.5 h-3.5 flex items-center justify-center"></span>
             </button>
 
             <button
@@ -298,9 +298,9 @@
               type="button"
               title="Save Trip as Glassmorphism PDF"
               aria-label="Save Trip PDF"
-              class="w-9 h-9 rounded-full bg-gradient-to-r from-orange-500/85 to-sky-500/85 hover:from-orange-400 hover:to-sky-400 border border-white/30 flex items-center justify-center text-white shadow-md shadow-sky-500/20 transition-all hover:scale-105 active:scale-95 cursor-pointer shrink-0"
+              class="w-8 h-8 rounded-full bg-gradient-to-r from-orange-500/85 to-sky-500/85 hover:from-orange-400 hover:to-sky-400 border border-white/30 flex items-center justify-center text-white shadow-md shadow-sky-500/20 transition-all hover:scale-105 active:scale-95 cursor-pointer shrink-0"
             >
-              <span id="savePdfIcon" class="w-4 h-4 flex items-center justify-center"></span>
+              <span id="savePdfIcon" class="w-3.5 h-3.5 flex items-center justify-center"></span>
             </button>
 
             <button
@@ -308,9 +308,9 @@
               type="button"
               title="Manage Shared Trip Categories"
               aria-label="Manage Shared Trip Categories"
-              class="hidden sm:flex w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 items-center justify-center text-orange-300 hover:text-white transition-all cursor-pointer shrink-0"
+              class="hidden sm:flex w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 items-center justify-center text-orange-300 hover:text-white transition-all cursor-pointer shrink-0"
             >
-              <span id="manageCategoriesIcon" class="w-4 h-4 flex items-center justify-center"></span>
+              <span id="manageCategoriesIcon" class="w-3.5 h-3.5 flex items-center justify-center"></span>
             </button>
 
             <button
@@ -318,7 +318,7 @@
               type="button"
               title="Reset Current Trip"
               aria-label="Reset Current Trip"
-              class="hidden sm:flex w-9 h-9 rounded-full bg-white/6 hover:bg-rose-500/30 border border-white/12 hover:border-rose-400/45 items-center justify-center text-white/65 hover:text-white transition-all cursor-pointer shrink-0"
+              class="hidden sm:flex w-8 h-8 rounded-full bg-white/6 hover:bg-rose-500/30 border border-white/12 hover:border-rose-400/45 items-center justify-center text-white/65 hover:text-white transition-all cursor-pointer shrink-0"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
             </button>
@@ -328,7 +328,7 @@
               id="topBarTravelerAvatars"
               type="button"
               title="View Travelers & Profiles"
-              class="hidden xl:flex items-center -space-x-2 pl-1 cursor-pointer hover:scale-[1.03] transition-transform shrink-0"
+              class="hidden xl:flex items-center -space-x-2 pl-0.5 cursor-pointer hover:scale-[1.03] transition-transform shrink-0"
             ></button>
           </div>
         </div>
@@ -338,18 +338,83 @@
       <main class="p-3.5 sm:p-5 lg:p-6">
 
         <!-- ================================================================== -->
-        <!-- TAB 1: BENTO DASHBOARD (Modeled After Reference Image)             -->
+        <!-- TAB 1: BENTO DASHBOARD (Pixel-Aligned 2-Row Layout + Top 7-Day)    -->
         <!-- ================================================================== -->
         <section id="tabPanelDashboard" data-tab-panel="dashboard" class="tab-panel space-y-5 animate-fadeUp">
 
-          <!-- Bento 12-Column Asymmetric Grid -->
+          <!-- TOP COLLAPSIBLE 7-DAY LIVE WEATHER FORECAST (Always Hidden by Default — Opens at Top) -->
+          <div id="weatherForecastSection" class="hidden animate-slideDown">
+            <div id="weatherForecastCard" class="relative overflow-hidden rounded-[24px] bg-[#16171d]/45 backdrop-blur-2xl border border-white/15 p-4 sm:p-6 shadow-2xl shadow-black/40 transition-all duration-500">
+              <!-- Animated atmospheric scene changes automatically with live weather + destination sunrise/sunset -->
+              <div id="weatherScene" class="weather-scene weather-scene--sunny absolute inset-0 pointer-events-none" aria-hidden="true">
+                <div class="weather-scene__stars">
+                  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                </div>
+                <div class="weather-scene__shooting-star"></div>
+                <div class="weather-scene__moon"></div>
+                <div class="weather-scene__sun"></div>
+                <div class="weather-scene__cloud weather-scene__cloud--one"></div>
+                <div class="weather-scene__cloud weather-scene__cloud--two"></div>
+                <div class="weather-scene__rain">
+                  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                </div>
+                <div class="weather-scene__snow">
+                  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                </div>
+                <div class="weather-scene__lightning"></div>
+                <div class="weather-scene__shade"></div>
+              </div>
+              <div id="weatherAura" class="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-amber-400/15 blur-3xl transition-colors duration-700"></div>
+              <div id="weatherAuraSecondary" class="pointer-events-none absolute -bottom-24 -left-24 w-64 h-64 rounded-full bg-sky-400/15 blur-3xl transition-colors duration-700"></div>
+
+              <div class="relative z-10 flex flex-col gap-3">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex items-center gap-3.5 min-w-0">
+                    <div id="weatherCurrentIcon" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-black/25 border border-white/15 backdrop-blur-xl flex items-center justify-center shrink-0 shadow-inner"></div>
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-[10px] font-bold uppercase tracking-widest text-sky-300">7-Day Forecast</span>
+                        <span id="weatherLocationTag" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 border border-white/15 text-white/90 truncate">Riverside</span>
+                        <span
+                          id="weatherDayNightBadge"
+                          title="Automatically switches between Day and Night at destination sunrise and sunset"
+                          class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-400/15 border border-amber-300/35 text-amber-100 select-none transition-colors duration-500"
+                        >
+                          <span id="weatherDayNightDot" class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>
+                          <span id="weatherDayNightLabel">Day</span>
+                        </span>
+                      </div>
+                      <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 mt-0.5">
+                        <span id="weatherCurrentTempLarge" class="text-2xl sm:text-3xl font-bold text-white tracking-tight tabular-nums">--°F</span>
+                        <span id="weatherCurrentCondition" class="text-xs sm:text-sm font-medium text-white/75">Syncing sky conditions...</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button id="toggleWeatherForecastBtn" type="button" aria-expanded="false" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-black/35 hover:bg-white/20 border border-white/18 text-white/90 transition-all cursor-pointer shrink-0">
+                    <span id="toggleWeatherLabel">Hide</span>
+                    <span id="toggleWeatherChevron" class="transition-transform duration-300 rotate-180"></span>
+                  </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <div id="weatherTelemetryPills" class="flex flex-wrap items-center gap-1.5 text-[11px] text-white/75"></div>
+                </div>
+              </div>
+
+              <div id="sevenDayGridWrap" class="relative z-10 mt-4 pt-4 border-t border-white/10 transition-all duration-300">
+                <div id="sevenDayGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BENTO ROW 1 (Matched 436px Height on Desktop: Hero Left === Twin Cards + Destinations Map Right) -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
 
-            <!-- LEFT 7 COLUMNS: Big Attraction Slideshow Hero + Mini 3D Spotlight Carousel -->
-            <div class="lg:col-span-7 flex flex-col gap-4 sm:gap-5 min-w-0">
-
-              <!-- 1A. BIG LEFT HERO PHOTO CARD (Auto Attraction Slideshow + Cute Local Time) -->
-              <div id="dashHeroCard" class="dash-hero-card group relative min-h-[370px] sm:min-h-[430px] rounded-[26px] border border-white/20 bg-[#10131c] shadow-2xl shadow-black/50 overflow-hidden flex flex-col justify-between">
+            <!-- ROW 1 LEFT (7 cols): BIG ATTRACTION SLIDESHOW HERO CARD -->
+            <div class="lg:col-span-7 min-w-0">
+              <div id="dashHeroCard" class="dash-hero-card group relative h-[390px] sm:h-[436px] rounded-[26px] border border-white/20 bg-[#10131c] shadow-2xl shadow-black/50 overflow-hidden flex flex-col justify-between">
                 <!-- Crossfading Attraction Photo Slideshow Layers -->
                 <div class="absolute inset-0 pointer-events-none">
                   <img
@@ -364,20 +429,21 @@
                     alt="Destination attraction spotlight"
                     class="absolute inset-0 w-full h-full object-cover object-center transition-all duration-700 ease-out opacity-0 scale-105"
                   />
-                  <div class="absolute inset-0 bg-gradient-to-b from-black/55 via-black/15 to-black/88"></div>
+                  <!-- Deeper Bottom Scrim for Crystal-Clear Text Over Snow / Bright Photos -->
+                  <div class="absolute inset-0 bg-gradient-to-b from-black/55 via-black/15 to-black/92"></div>
+                  <div class="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#090d16]/90 via-[#090d16]/55 to-transparent"></div>
                 </div>
 
-                <!-- Top Row Overlaid on Hero Photo: Location Pill + Cute Live Local Time + Slide Controls -->
-                <div class="relative z-10 p-4 sm:p-5 flex flex-wrap items-start justify-between gap-2.5">
+                <!-- Top Row: Location Pill + Cute Live Local Time + Slide Controls -->
+                <div class="relative z-10 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-2">
                   <div class="flex flex-wrap items-center gap-2 min-w-0">
-                    <!-- Location Badge -->
-                    <span id="dashHeroLocationPill" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/18 backdrop-blur-xl border border-white/25 text-xs font-semibold text-white shadow-lg">
+                    <span id="dashHeroLocationPill" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/45 backdrop-blur-xl border border-white/25 text-xs font-semibold text-white shadow-lg">
                       <span class="w-2 h-2 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.9)]"></span>
                       <span id="dashHeroLocationText" class="truncate max-w-[170px] sm:max-w-[220px]">Riverside, CA</span>
                     </span>
 
                     <!-- Cute Live Local Time Pill -->
-                    <div id="liveClock" class="cute-local-clock inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/45 backdrop-blur-xl border border-white/22 shadow-lg">
+                    <div id="liveClock" class="cute-local-clock inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-xl border border-white/22 shadow-lg">
                       <span id="dashClockSkyIcon" class="w-4 h-4 flex items-center justify-center text-amber-300 shrink-0"></span>
                       <div class="inline-flex items-baseline font-semibold tracking-tight text-white tabular-nums leading-none">
                         <span id="clockHours" class="text-sm sm:text-base">9</span>
@@ -413,43 +479,43 @@
                       id="dashSlideNext"
                       type="button"
                       aria-label="Next attraction photo"
-                      class="w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-900 border border-white flex items-center justify-center shadow-lg transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                      class="w-8 h-8 rounded-full bg-white/92 hover:bg-white text-slate-900 border border-white flex items-center justify-center shadow-lg transition-all hover:scale-105 active:scale-95 cursor-pointer"
                     >
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" class="w-3.5 h-3.5"><polyline points="9 18 15 12 9 6"/></svg>
                     </button>
                   </div>
                 </div>
 
-                <!-- Middle Left: Vertical Attraction Thumbnail Stack (Matches Reference Image) -->
-                <div class="relative z-10 px-4 sm:px-5 my-auto py-2 flex items-center justify-between pointer-events-none">
-                  <div id="dashHeroThumbs" class="dash-thumb-stack pointer-events-auto flex flex-col gap-1.5 p-1.5 rounded-2xl bg-black/40 backdrop-blur-xl border border-white/18 shadow-xl"></div>
+                <!-- Middle Left: Vertical Attraction Thumbnail Stack -->
+                <div class="relative z-10 px-4 sm:px-5 my-auto py-1 flex items-center justify-between pointer-events-none">
+                  <div id="dashHeroThumbs" class="dash-thumb-stack pointer-events-auto flex flex-col gap-1.5 p-1.5 rounded-2xl bg-black/45 backdrop-blur-xl border border-white/18 shadow-xl"></div>
                 </div>
 
-                <!-- Bottom Row Overlaid on Hero Photo: Attraction Caption + Trip Title + Quick Actions -->
-                <div class="relative z-10 p-4 sm:p-6 space-y-2.5">
+                <!-- Bottom Row: Attraction Caption + Trip Title + Quick Actions -->
+                <div class="relative z-10 p-4 sm:p-5 space-y-2">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span id="dashHeroPhotoCaption" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-300/35 backdrop-blur-md text-[10px] font-bold uppercase tracking-wider text-sky-100">
+                    <span id="dashHeroPhotoCaption" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/50 border border-sky-300/35 backdrop-blur-md text-[10px] font-bold uppercase tracking-wider text-sky-100 max-w-[75%] truncate">
                       Featured Attraction
                     </span>
-                    <span id="dashHeroDayBadge" class="px-2.5 py-0.5 rounded-full bg-black/45 border border-white/18 text-[10px] font-semibold text-orange-200">
+                    <span id="dashHeroDayBadge" class="px-2.5 py-0.5 rounded-full bg-black/55 border border-white/20 text-[10px] font-semibold text-orange-200 shrink-0">
                       Day 1
                     </span>
                   </div>
 
                   <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                     <div class="min-w-0 flex-1">
-                      <div class="flex items-start gap-2">
-                        <h1 id="heroTitle" class="text-xl sm:text-3xl font-bold tracking-tight text-white drop-shadow leading-tight break-words">
+                      <div class="flex items-center gap-2">
+                        <h1 id="heroTitle" class="text-xl sm:text-2xl lg:text-[26px] font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] leading-tight truncate">
                           Welcome to your Thanksgiving Getaway
                         </h1>
                         <button
                           id="editHeroInlineBtn"
                           type="button"
                           title="Edit Trip Title & Details"
-                          class="mt-1 p-1.5 rounded-full bg-white/15 hover:bg-white/28 border border-white/20 backdrop-blur-xl text-white/85 hover:text-white transition-all cursor-pointer shrink-0"
+                          class="p-1.5 rounded-full bg-black/45 hover:bg-white/25 border border-white/20 backdrop-blur-xl text-white/85 hover:text-white transition-all cursor-pointer shrink-0"
                         ></button>
                       </div>
-                      <p id="heroSubtitle" class="text-xs sm:text-sm text-white/80 max-w-xl mt-1 leading-relaxed line-clamp-2 break-words">
+                      <p id="heroSubtitle" class="text-xs sm:text-sm text-white/85 drop-shadow max-w-xl mt-0.5 leading-snug line-clamp-2 break-words">
                         Four days, three nights, three holiday experiences, and a full Palm Springs family day.
                       </p>
                     </div>
@@ -458,7 +524,7 @@
                       <button
                         id="addDayBtn"
                         type="button"
-                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-semibold bg-white/15 hover:bg-white/25 border border-white/25 backdrop-blur-xl text-white transition-all cursor-pointer"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold bg-black/45 hover:bg-white/25 border border-white/25 backdrop-blur-xl text-white transition-all cursor-pointer"
                       >
                         <span id="addDayIcon" class="w-3.5 h-3.5 flex items-center justify-center"></span>
                         <span>Add Day</span>
@@ -466,7 +532,7 @@
                       <button
                         type="button"
                         data-jump-tab="schedule"
-                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-semibold bg-gradient-to-r from-orange-500/90 to-sky-500/90 hover:from-orange-400 hover:to-sky-400 border border-white/30 text-white shadow-lg transition-all hover:scale-[1.03] active:scale-95 cursor-pointer"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-semibold bg-gradient-to-r from-orange-500/95 to-sky-500/95 hover:from-orange-400 hover:to-sky-400 border border-white/30 text-white shadow-lg transition-all hover:scale-[1.03] active:scale-95 cursor-pointer"
                       >
                         <span>Timeline</span>
                         <span>→</span>
@@ -475,46 +541,15 @@
                   </div>
                 </div>
               </div>
-
-              <!-- 1B. BOTTOM-LEFT ROW: COMPACT MINI 3D DESTINATION SPOTLIGHT CAROUSEL -->
-              <div id="dashMiniSpotlightCard" class="rounded-[24px] bg-white/[0.05] border border-white/14 backdrop-blur-xl p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3 overflow-x-clip">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 class="text-sm sm:text-base font-bold text-white tracking-tight">Destination Spotlight</h2>
-                    <p id="dashMiniSubtitle" class="text-[11px] text-white/55">Click any day card to sync weather, slideshow &amp; schedule</p>
-                  </div>
-                  <div class="flex items-center gap-1.5">
-                    <button id="dashMiniPrev" type="button" aria-label="Previous Day" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/22 border border-white/15 flex items-center justify-center text-white transition-all cursor-pointer">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="w-3.5 h-3.5"><polyline points="15 18 9 12 15 6"/></svg>
-                    </button>
-                    <span id="dashMiniCounter" class="text-[11px] font-semibold text-white/75 min-w-[40px] text-center tabular-nums">1 / 4</span>
-                    <button id="dashMiniNext" type="button" aria-label="Next Day" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/22 border border-white/15 flex items-center justify-center text-white transition-all cursor-pointer">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="w-3.5 h-3.5"><polyline points="9 18 15 12 9 6"/></svg>
-                    </button>
-                    <button type="button" data-jump-tab="schedule" class="hidden sm:inline-flex items-center gap-1 ml-1 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold text-white/90 transition-all cursor-pointer">
-                      <span>Explore Days</span>
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Mini 3D Perspective Stage -->
-                <div class="carousel-viewport -mx-2 px-2 py-1 overflow-x-clip">
-                  <div id="dashMiniCarouselStage" class="relative h-[168px] sm:h-[188px] w-full flex items-center justify-center [perspective:1100px] select-none touch-pan-y">
-                    <div id="dashMiniCarouselTrack" class="relative w-full h-full flex items-center justify-center [transform-style:preserve-3d]"></div>
-                  </div>
-                </div>
-
-                <div id="dashMiniDots" class="flex items-center justify-center gap-1.5"></div>
-              </div>
             </div>
 
-            <!-- RIGHT 5 COLUMNS: Twin Weather & Booking Cards + Dotted Destinations Map + 3-Ring Goals -->
-            <div class="lg:col-span-5 flex flex-col gap-4 sm:gap-5 min-w-0">
+            <!-- ROW 1 RIGHT (5 cols): TWIN CARDS (148px) + DOTTED DESTINATIONS MAP (Fills to 436px) -->
+            <div class="lg:col-span-5 flex flex-col gap-4 sm:gap-5 lg:h-[436px] min-w-0">
 
-              <!-- 1C. TOP-RIGHT TWIN CARDS (Weather + Next Up / Booki) -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <!-- Twin Card 1: Live Weather Summary + 7-Day Forecast Button -->
-                <div id="dashWeatherCard" class="dash-twin-card dash-twin-card--warm rounded-[24px] p-4 flex flex-col justify-between gap-3 transition-all duration-300">
+              <!-- Top-Right Twin Cards (Equal Aligned Height) -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 shrink-0 lg:h-[148px]">
+                <!-- Twin Card 1: Live Weather Summary + 7-Day Top Drawer Button -->
+                <div id="dashWeatherCard" class="dash-twin-card dash-twin-card--warm rounded-[24px] p-4 h-full flex flex-col justify-between gap-2 transition-all duration-300">
                   <div class="flex items-center justify-between gap-2">
                     <div class="inline-flex items-center gap-1.5 min-w-0">
                       <span class="w-5 h-5 rounded-full bg-orange-500/25 border border-orange-400/40 flex items-center justify-center text-orange-300 shrink-0">
@@ -525,8 +560,8 @@
                     <button
                       id="dashToggleWeatherDrawerBtn"
                       type="button"
-                      title="Open or close full 7-Day Forecast"
-                      class="px-2 py-0.5 rounded-full bg-white/12 hover:bg-sky-500/30 border border-white/18 text-[10px] font-bold text-sky-200 transition-all cursor-pointer shrink-0"
+                      title="Show or hide 7-Day Forecast at top"
+                      class="px-2.5 py-0.5 rounded-full bg-white/12 hover:bg-sky-500/30 border border-white/18 text-[10px] font-bold text-sky-200 transition-all cursor-pointer shrink-0"
                     >7-Day</button>
                   </div>
 
@@ -535,7 +570,7 @@
                       <div class="flex items-center gap-2">
                         <span id="dashWeatherIcon" class="w-8 h-8 rounded-xl bg-black/30 border border-white/12 flex items-center justify-center shrink-0"></span>
                         <div class="min-w-0">
-                          <div class="text-[10px] text-white/55 font-medium">Temperature</div>
+                          <div class="text-[10px] text-white/55 font-medium leading-tight">Temperature</div>
                           <div id="dashWeatherHiLo" class="text-[11px] font-bold text-white/90 tabular-nums truncate">H: --° · L: --°</div>
                         </div>
                       </div>
@@ -544,12 +579,12 @@
                         <span id="dashWeatherDesc" class="text-[11px] font-medium text-white/75 truncate">Syncing…</span>
                       </div>
                     </div>
-                    <div id="dashWeatherTemp" class="text-3xl sm:text-4xl font-bold tracking-tight text-white tabular-nums shrink-0">--°</div>
+                    <div id="dashWeatherTemp" class="text-3xl xl:text-4xl font-bold tracking-tight text-white tabular-nums shrink-0">--°</div>
                   </div>
                 </div>
 
-                <!-- Twin Card 2: Next Up / Upcoming Booking Card (Inspired by Reference Flight Card) -->
-                <div id="dashBookingCard" class="dash-twin-card dash-twin-card--cool rounded-[24px] p-4 flex flex-col justify-between gap-2.5 transition-all duration-300">
+                <!-- Twin Card 2: Next Up / Upcoming Booking Card -->
+                <div id="dashBookingCard" class="dash-twin-card dash-twin-card--cool rounded-[24px] p-4 h-full flex flex-col justify-between gap-2 transition-all duration-300">
                   <div class="flex items-center justify-between gap-2">
                     <div class="inline-flex items-center gap-1.5 min-w-0">
                       <span id="dashBookingTypeIcon" class="w-5 h-5 rounded-full bg-sky-500/25 border border-sky-400/40 flex items-center justify-center text-sky-200 shrink-0"></span>
@@ -559,16 +594,16 @@
                       type="button"
                       data-jump-tab="booki"
                       title="Open Booki Reservations"
-                      class="px-2 py-0.5 rounded-full bg-white/12 hover:bg-orange-500/30 border border-white/18 text-[10px] font-bold text-orange-200 transition-all cursor-pointer shrink-0"
+                      class="px-2.5 py-0.5 rounded-full bg-white/12 hover:bg-orange-500/30 border border-white/18 text-[10px] font-bold text-orange-200 transition-all cursor-pointer shrink-0"
                     >All ↗</button>
                   </div>
                   <div id="dashBookingBody" class="space-y-1.5 text-xs"></div>
                 </div>
               </div>
 
-              <!-- 1D. MIDDLE-RIGHT CARD: DOTTED-MATRIX DESTINATIONS MAP -->
-              <div id="dashDottedMapCard" class="relative rounded-[24px] bg-white/[0.055] hover:bg-white/[0.075] border border-white/14 hover:border-sky-400/35 backdrop-blur-xl p-4 flex flex-col justify-between gap-2.5 overflow-hidden transition-all duration-300">
-                <div class="flex items-center justify-between gap-2 relative z-10">
+              <!-- Middle-Right Card: Dotted-Matrix Destinations Map (Aligns Flush with Hero Bottom Edge) -->
+              <div id="dashDottedMapCard" class="relative flex-1 min-h-[245px] lg:min-h-0 rounded-[24px] bg-white/[0.055] hover:bg-white/[0.075] border border-white/14 hover:border-sky-400/35 backdrop-blur-xl p-4 flex flex-col justify-between gap-2.5 overflow-hidden transition-all duration-300">
+                <div class="flex items-center justify-between gap-2 relative z-10 shrink-0">
                   <div class="inline-flex items-center gap-2 min-w-0">
                     <span class="w-6 h-6 rounded-full bg-orange-500/20 border border-orange-400/40 flex items-center justify-center text-orange-300 shrink-0">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="w-3.5 h-3.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
@@ -587,171 +622,173 @@
                 </div>
 
                 <!-- Crisp Dotted-Matrix Vector Map + Floating Active Stop Card -->
-                <div id="dashDottedMapContainer" class="relative w-full h-[185px] sm:h-[205px] rounded-2xl bg-black/25 border border-white/8 overflow-hidden cursor-pointer" title="Click to open interactive Mapify map"></div>
-              </div>
-
-              <!-- 1E. BOTTOM-RIGHT CARD: 3-RING TRIP GOALS & PROGRESS BAR -->
-              <div id="dashGoalsCard" class="rounded-[24px] bg-white/[0.055] border border-white/14 backdrop-blur-xl p-4 sm:p-5 space-y-4">
-                <!-- 3 Circular Progress Rings (Matches Reference Image) -->
-                <div class="grid grid-cols-3 gap-2.5 sm:gap-3 text-center">
-                  <!-- Ring 1: Checklist Trip Ready (Drives #heroProgressRing & #heroProgressPct) -->
-                  <button type="button" data-jump-tab="checklist" class="group/ring flex flex-col items-center gap-1.5 cursor-pointer">
-                    <div class="relative w-[78px] h-[78px] sm:w-[88px] sm:h-[88px]">
-                      <svg class="w-full h-full -rotate-90" viewBox="0 0 40 40">
-                        <circle cx="20" cy="20" r="16" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="4.2" />
-                        <circle id="heroProgressRing" cx="20" cy="20" r="16" fill="none" stroke="url(#dashRingOrange)" stroke-width="4.2" stroke-linecap="round" stroke-dasharray="100.53" stroke-dashoffset="100.53" class="transition-all duration-700 ease-out" />
-                        <defs>
-                          <linearGradient id="dashRingOrange" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <stop offset="0%" stop-color="#fb923c" />
-                            <stop offset="100%" stop-color="#f59e0b" />
-                          </linearGradient>
-                        </defs>
-                      </svg>
-                      <div class="absolute inset-0 flex flex-col items-center justify-center leading-tight">
-                        <span id="heroProgressPct" class="text-sm sm:text-base font-extrabold text-white tabular-nums">0%</span>
-                        <span class="text-[9px] font-semibold text-white/55">Ready</span>
-                      </div>
-                    </div>
-                  </button>
-
-                  <!-- Ring 2: Itinerary Stops Progress -->
-                  <button type="button" data-jump-tab="schedule" class="group/ring flex flex-col items-center gap-1.5 cursor-pointer">
-                    <div class="relative w-[78px] h-[78px] sm:w-[88px] sm:h-[88px]">
-                      <svg class="w-full h-full -rotate-90" viewBox="0 0 40 40">
-                        <circle cx="20" cy="20" r="16" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="4.2" />
-                        <circle id="dashStopsRing" cx="20" cy="20" r="16" fill="none" stroke="url(#dashRingSky)" stroke-width="4.2" stroke-linecap="round" stroke-dasharray="100.53" stroke-dashoffset="100.53" class="transition-all duration-700 ease-out" />
-                        <defs>
-                          <linearGradient id="dashRingSky" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <stop offset="0%" stop-color="#38bdf8" />
-                            <stop offset="100%" stop-color="#818cf8" />
-                          </linearGradient>
-                        </defs>
-                      </svg>
-                      <div class="absolute inset-0 flex flex-col items-center justify-center leading-tight">
-                        <span id="dashStopsVal" class="text-sm sm:text-base font-extrabold text-white tabular-nums">0/0</span>
-                        <span class="text-[9px] font-semibold text-white/55">Stops</span>
-                      </div>
-                    </div>
-                  </button>
-
-                  <!-- Ring 3: Budget Tracking Progress -->
-                  <button type="button" data-jump-tab="budget" class="group/ring flex flex-col items-center gap-1.5 cursor-pointer">
-                    <div class="relative w-[78px] h-[78px] sm:w-[88px] sm:h-[88px]">
-                      <svg class="w-full h-full -rotate-90" viewBox="0 0 40 40">
-                        <circle cx="20" cy="20" r="16" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="4.2" />
-                        <circle id="dashBudgetRing" cx="20" cy="20" r="16" fill="none" stroke="url(#dashRingMint)" stroke-width="4.2" stroke-linecap="round" stroke-dasharray="100.53" stroke-dashoffset="100.53" class="transition-all duration-700 ease-out" />
-                        <defs>
-                          <linearGradient id="dashRingMint" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <stop offset="0%" stop-color="#34d399" />
-                            <stop offset="100%" stop-color="#22d3ee" />
-                          </linearGradient>
-                        </defs>
-                      </svg>
-                      <div class="absolute inset-0 flex flex-col items-center justify-center leading-tight">
-                        <span id="dashBudgetPct" class="text-sm sm:text-base font-extrabold text-white tabular-nums">0%</span>
-                        <span class="text-[9px] font-semibold text-white/55">Budget</span>
-                      </div>
-                    </div>
-                  </button>
-                </div>
-
-                <!-- Live Budget Totals Strip (Preserves #heroBudgetMini & #heroFinalMini) -->
-                <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs">
-                  <div id="heroBudgetMini" class="font-bold text-white tabular-nums">$920.00 <span class="text-[11px] font-medium text-white/55">est.</span></div>
-                  <span class="w-px h-3.5 bg-white/15"></span>
-                  <div id="heroFinalMini" class="font-bold bg-gradient-to-r from-orange-300 to-sky-300 bg-clip-text text-transparent tabular-nums">$0.00 <span class="text-[11px] font-medium text-sky-300/80">final</span></div>
-                </div>
-
-                <!-- Striped Overall Goal Progress Bar (Matches Reference Image Bottom-Right) -->
-                <div class="space-y-1.5">
-                  <div class="flex items-center justify-between gap-2 text-[11px]">
-                    <span class="text-white/70 font-medium">Trip preparation goal completed</span>
-                    <span id="dashOverallGoalPct" class="px-2 py-0.5 rounded-full bg-white text-slate-900 font-extrabold text-[10px] tabular-nums">0%</span>
-                  </div>
-                  <div class="dash-goal-track relative h-3.5 w-full rounded-full overflow-hidden border border-white/12">
-                    <div id="dashOverallGoalBar" class="h-full rounded-full bg-gradient-to-r from-orange-400 via-amber-300 to-sky-400 transition-all duration-700 ease-out" style="width: 0%;"></div>
-                  </div>
-                </div>
+                <div id="dashDottedMapContainer" class="relative flex-1 w-full min-h-[175px] lg:min-h-0 rounded-2xl bg-black/25 border border-white/8 overflow-hidden cursor-pointer" title="Click to open interactive Mapify map"></div>
               </div>
 
             </div>
           </div>
 
-          <!-- 1F. FULL ANIMATED 7-DAY LIVE WEATHER FORECAST (Lives on Dashboard Only) -->
-          <div id="weatherForecastSection" class="animate-fadeUp">
-            <div id="weatherForecastCard" class="relative overflow-hidden rounded-[24px] bg-[#16171d]/45 backdrop-blur-2xl border border-white/15 p-4 sm:p-6 shadow-2xl shadow-black/40 transition-all duration-500">
-              <!-- Animated atmospheric scene changes automatically with live weather + destination sunrise/sunset -->
-              <div id="weatherScene" class="weather-scene weather-scene--sunny absolute inset-0 pointer-events-none" aria-hidden="true">
-                <div class="weather-scene__stars">
-                  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-                  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-                </div>
-                <div class="weather-scene__shooting-star"></div>
-                <div class="weather-scene__moon"></div>
-                <div class="weather-scene__sun"></div>
-                <div class="weather-scene__cloud weather-scene__cloud--one"></div>
-                <div class="weather-scene__cloud weather-scene__cloud--two"></div>
-                <div class="weather-scene__rain">
-                  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-                </div>
-                <div class="weather-scene__snow">
-                  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-                </div>
-                <div class="weather-scene__lightning"></div>
-                <div class="weather-scene__shade"></div>
-              </div>
-              <div id="weatherAura" class="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-amber-400/15 blur-3xl transition-colors duration-700"></div>
-              <div id="weatherAuraSecondary" class="pointer-events-none absolute -bottom-24 -left-24 w-64 h-64 rounded-full bg-sky-400/15 blur-3xl transition-colors duration-700"></div>
+          <!-- BENTO ROW 2 (Matched 248px Height on Desktop: Frameless Destination Spotlight === 3-Ring Goals Card) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
 
-              <div class="relative z-10 flex flex-col gap-3">
-                <div class="flex items-center gap-3.5 min-w-0">
-                  <div id="weatherCurrentIcon" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-black/25 border border-white/15 backdrop-blur-xl flex items-center justify-center shrink-0 shadow-inner"></div>
-                  <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="text-[10px] font-bold uppercase tracking-widest text-sky-300">7-Day Forecast</span>
-                      <span id="weatherLocationTag" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 border border-white/15 text-white/90 truncate">Riverside</span>
-                      <span
-                        id="weatherDayNightBadge"
-                        title="Automatically switches between Day and Night at destination sunrise and sunset"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-400/15 border border-amber-300/35 text-amber-100 select-none transition-colors duration-500"
-                      >
-                        <span id="weatherDayNightDot" class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>
-                        <span id="weatherDayNightLabel">Day</span>
-                      </span>
-                    </div>
-                    <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 mt-0.5">
-                      <span id="weatherCurrentTempLarge" class="text-2xl sm:text-3xl font-bold text-white tracking-tight tabular-nums">--°F</span>
-                      <span id="weatherCurrentCondition" class="text-xs sm:text-sm font-medium text-white/75">Syncing sky conditions...</span>
-                    </div>
-                  </div>
+            <!-- ROW 2 LEFT (7 cols): FRAMELESS MINI 3D DESTINATION SPOTLIGHT WITH CUTE ICON -->
+            <div id="dashMiniSpotlightCard" class="lg:col-span-7 lg:h-[248px] flex flex-col justify-between gap-2.5 pt-1 overflow-x-clip min-w-0">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="inline-flex items-center gap-2.5 min-w-0">
+                  <span class="dash-section-icon w-8 h-8 rounded-xl bg-gradient-to-br from-orange-400/28 via-rose-400/22 to-sky-400/28 border border-white/20 flex items-center justify-center text-orange-200 shadow-md shrink-0">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
+                      <circle cx="12" cy="12" r="9"/>
+                      <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="rgba(251,146,60,0.35)"/>
+                    </svg>
+                  </span>
+                  <h2 class="text-sm sm:text-base font-bold text-white tracking-tight truncate">Destination Spotlight</h2>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2">
-                  <div id="weatherTelemetryPills" class="flex flex-wrap items-center gap-1.5 text-[11px] text-white/75"></div>
-                  <button id="toggleWeatherForecastBtn" type="button" aria-expanded="true" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/15 text-white/90 transition-all cursor-pointer shrink-0">
-                    <span id="toggleWeatherLabel">Hide</span>
-                    <span id="toggleWeatherChevron" class="transition-transform duration-300 rotate-180"></span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button id="dashMiniPrev" type="button" aria-label="Previous Day" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/22 border border-white/15 flex items-center justify-center text-white transition-all cursor-pointer">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="w-3.5 h-3.5"><polyline points="15 18 9 12 15 6"/></svg>
+                  </button>
+                  <span id="dashMiniCounter" class="text-[11px] font-semibold text-white/80 min-w-[40px] text-center tabular-nums">1 / 4</span>
+                  <button id="dashMiniNext" type="button" aria-label="Next Day" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/22 border border-white/15 flex items-center justify-center text-white transition-all cursor-pointer">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="w-3.5 h-3.5"><polyline points="9 18 15 12 9 6"/></svg>
+                  </button>
+                  <button type="button" data-jump-tab="schedule" class="hidden sm:inline-flex items-center gap-1 ml-1 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold text-white/90 transition-all cursor-pointer">
+                    <span>Explore Days</span>
                   </button>
                 </div>
               </div>
 
-              <div id="sevenDayGridWrap" class="relative z-10 mt-4 pt-4 border-t border-white/10 transition-all duration-300">
-                <div id="sevenDayGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3"></div>
+              <!-- Mini 3D Perspective Stage -->
+              <div class="carousel-viewport -mx-2 px-2 py-0.5 overflow-x-clip flex-1 flex items-center">
+                <div id="dashMiniCarouselStage" class="relative h-[168px] sm:h-[184px] w-full flex items-center justify-center [perspective:1100px] select-none touch-pan-y">
+                  <div id="dashMiniCarouselTrack" class="relative w-full h-full flex items-center justify-center [transform-style:preserve-3d]"></div>
+                </div>
+              </div>
+
+              <div id="dashMiniDots" class="flex items-center justify-center gap-1.5"></div>
+            </div>
+
+            <!-- ROW 2 RIGHT (5 cols): 3-RING TRIP GOALS & PROGRESS BAR -->
+            <div id="dashGoalsCard" class="lg:col-span-5 lg:h-[248px] rounded-[24px] bg-white/[0.055] border border-white/14 backdrop-blur-xl p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0">
+              <!-- 3 Circular Progress Rings -->
+              <div class="grid grid-cols-3 gap-2.5 sm:gap-3 text-center">
+                <!-- Ring 1: Checklist Trip Ready -->
+                <button type="button" data-jump-tab="checklist" class="group/ring flex flex-col items-center cursor-pointer">
+                  <div class="relative w-[78px] h-[78px] sm:w-[86px] sm:h-[86px]">
+                    <svg class="w-full h-full -rotate-90" viewBox="0 0 40 40">
+                      <circle cx="20" cy="20" r="16" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="4.2" />
+                      <circle id="heroProgressRing" cx="20" cy="20" r="16" fill="none" stroke="url(#dashRingOrange)" stroke-width="4.2" stroke-linecap="round" stroke-dasharray="100.53" stroke-dashoffset="100.53" class="transition-all duration-700 ease-out" />
+                      <defs>
+                        <linearGradient id="dashRingOrange" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0%" stop-color="#fb923c" />
+                          <stop offset="100%" stop-color="#f59e0b" />
+                        </linearGradient>
+                      </defs>
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center leading-tight">
+                      <span id="heroProgressPct" class="text-sm sm:text-base font-extrabold text-white tabular-nums">0%</span>
+                      <span class="text-[9px] font-semibold text-white/55">Ready</span>
+                    </div>
+                  </div>
+                </button>
+
+                <!-- Ring 2: Itinerary Stops Progress -->
+                <button type="button" data-jump-tab="schedule" class="group/ring flex flex-col items-center cursor-pointer">
+                  <div class="relative w-[78px] h-[78px] sm:w-[86px] sm:h-[86px]">
+                    <svg class="w-full h-full -rotate-90" viewBox="0 0 40 40">
+                      <circle cx="20" cy="20" r="16" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="4.2" />
+                      <circle id="dashStopsRing" cx="20" cy="20" r="16" fill="none" stroke="url(#dashRingSky)" stroke-width="4.2" stroke-linecap="round" stroke-dasharray="100.53" stroke-dashoffset="100.53" class="transition-all duration-700 ease-out" />
+                      <defs>
+                        <linearGradient id="dashRingSky" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0%" stop-color="#38bdf8" />
+                          <stop offset="100%" stop-color="#818cf8" />
+                        </linearGradient>
+                      </defs>
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center leading-tight">
+                      <span id="dashStopsVal" class="text-sm sm:text-base font-extrabold text-white tabular-nums">0/0</span>
+                      <span class="text-[9px] font-semibold text-white/55">Stops</span>
+                    </div>
+                  </div>
+                </button>
+
+                <!-- Ring 3: Budget Tracking Progress -->
+                <button type="button" data-jump-tab="budget" class="group/ring flex flex-col items-center cursor-pointer">
+                  <div class="relative w-[78px] h-[78px] sm:w-[86px] sm:h-[86px]">
+                    <svg class="w-full h-full -rotate-90" viewBox="0 0 40 40">
+                      <circle cx="20" cy="20" r="16" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="4.2" />
+                      <circle id="dashBudgetRing" cx="20" cy="20" r="16" fill="none" stroke="url(#dashRingMint)" stroke-width="4.2" stroke-linecap="round" stroke-dasharray="100.53" stroke-dashoffset="100.53" class="transition-all duration-700 ease-out" />
+                      <defs>
+                        <linearGradient id="dashRingMint" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0%" stop-color="#34d399" />
+                          <stop offset="100%" stop-color="#22d3ee" />
+                        </linearGradient>
+                      </defs>
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center leading-tight">
+                      <span id="dashBudgetPct" class="text-sm sm:text-base font-extrabold text-white tabular-nums">0%</span>
+                      <span class="text-[9px] font-semibold text-white/55">Budget</span>
+                    </div>
+                  </div>
+                </button>
+              </div>
+
+              <!-- Live Budget Totals Strip -->
+              <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs">
+                <div id="heroBudgetMini" class="font-bold text-white tabular-nums">$920.00 <span class="text-[11px] font-medium text-white/55">est.</span></div>
+                <span class="w-px h-3.5 bg-white/15"></span>
+                <div id="heroFinalMini" class="font-bold bg-gradient-to-r from-orange-300 to-sky-300 bg-clip-text text-transparent tabular-nums">$0.00 <span class="text-[11px] font-medium text-sky-300/80">final</span></div>
+              </div>
+
+              <!-- Striped Overall Goal Progress Bar -->
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2 text-[11px]">
+                  <span class="text-white/70 font-medium">Trip preparation goal completed</span>
+                  <span id="dashOverallGoalPct" class="px-2 py-0.5 rounded-full bg-white text-slate-900 font-extrabold text-[10px] tabular-nums">0%</span>
+                </div>
+                <div class="dash-goal-track relative h-3.5 w-full rounded-full overflow-hidden border border-white/12">
+                  <div id="dashOverallGoalBar" class="h-full rounded-full bg-gradient-to-r from-orange-400 via-amber-300 to-sky-400 transition-all duration-700 ease-out" style="width: 0%;"></div>
+                </div>
               </div>
             </div>
+
           </div>
 
         </section>
 
         <!-- ================================================================== -->
-        <!-- TAB 2: SCHEDULE (Day Strip + Full 3D Spotlight + Drag & Drop)      -->
+        <!-- TAB 2: SCHEDULE (Cute Icons + Day Strip + Full 3D Spotlight)       -->
         <!-- ================================================================== -->
         <section id="tabPanelSchedule" data-tab-panel="schedule" class="tab-panel hidden space-y-7 animate-fadeUp">
 
-          <!-- Frosted Day Overview Strip -->
+          <!-- Frosted Day Overview Strip (Cute Animated Icon + Add Day Button) -->
           <div class="space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2 class="text-sm sm:text-base font-semibold text-white/95 tracking-tight">How's the itinerary looking?</h2>
+              <div class="inline-flex items-center gap-2.5">
+                <span class="schedule-cute-icon w-9 h-9 rounded-2xl bg-gradient-to-br from-orange-400/28 via-amber-400/22 to-sky-400/28 border border-white/20 flex items-center justify-center shadow-lg shrink-0">
+                  <svg viewBox="0 0 32 32" fill="none" class="w-6 h-6">
+                    <defs>
+                      <linearGradient id="schedMascotGrad" x1="4" y1="5" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#fb923c" />
+                        <stop offset="52%" stop-color="#f472b6" />
+                        <stop offset="100%" stop-color="#38bdf8" />
+                      </linearGradient>
+                    </defs>
+                    <rect x="4.5" y="6.5" width="23" height="21" rx="6.5" fill="url(#schedMascotGrad)" stroke="rgba(255,255,255,0.6)" stroke-width="1.2"/>
+                    <path d="M10.5 4.2v4.2M21.5 4.2v4.2" stroke="#fef08a" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M8.5 11.2h15" stroke="rgba(255,255,255,0.45)" stroke-width="1.2" stroke-linecap="round"/>
+                    <circle cx="12.2" cy="17.5" r="1.45" fill="#0f172a"/>
+                    <circle cx="19.8" cy="17.5" r="1.45" fill="#0f172a"/>
+                    <circle cx="12.7" cy="17" r="0.45" fill="#ffffff"/>
+                    <circle cx="20.3" cy="17" r="0.45" fill="#ffffff"/>
+                    <ellipse cx="9.8" cy="19.8" rx="1.45" ry="0.85" fill="rgba(255,228,230,0.68)"/>
+                    <ellipse cx="22.2" cy="19.8" rx="1.45" ry="0.85" fill="rgba(255,228,230,0.68)"/>
+                    <path d="M13.6 20.8c1.2 1.4 3.6 1.4 4.8 0" stroke="#0f172a" stroke-width="1.45" stroke-linecap="round"/>
+                    <path d="M26.5 6.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4Z" fill="#fde047"/>
+                  </svg>
+                </span>
+                <span class="text-sm sm:text-base font-bold bg-gradient-to-r from-white via-orange-100 to-sky-200 bg-clip-text text-transparent tracking-tight">Trip Days</span>
+              </div>
               <button
                 type="button"
                 data-open-add-day="1"
@@ -766,7 +803,15 @@
           <!-- Full 3D Parallax Glassmorphic Carousel Slider -->
           <div class="space-y-3 overflow-x-clip">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <h2 class="text-sm sm:text-base font-semibold text-white/95 tracking-tight">Destination Spotlight</h2>
+              <div class="inline-flex items-center gap-2.5">
+                <span class="dash-section-icon w-8 h-8 rounded-xl bg-gradient-to-br from-orange-400/28 via-rose-400/22 to-sky-400/28 border border-white/20 flex items-center justify-center text-orange-200 shadow-md shrink-0">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
+                    <circle cx="12" cy="12" r="9"/>
+                    <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="rgba(251,146,60,0.35)"/>
+                  </svg>
+                </span>
+                <h2 class="text-sm sm:text-base font-bold text-white/95 tracking-tight">Destination Spotlight</h2>
+              </div>
               <div class="flex items-center gap-2">
                 <button id="carouselPrevBtn" type="button" aria-label="Previous Day" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/25 border border-white/20 backdrop-blur-xl flex items-center justify-center text-white transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer">
                   <span id="prevIcon"></span>
@@ -791,7 +836,10 @@
           <div class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-                <h2 class="text-sm sm:text-base font-semibold text-white/95 tracking-tight">Day Schedule &amp; Timeline</h2>
+                <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-400/25 to-emerald-400/20 border border-white/20 flex items-center justify-center text-sky-200 shadow-md shrink-0">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                </span>
+                <h2 class="text-sm sm:text-base font-bold text-white/95 tracking-tight">Day Schedule &amp; Timeline</h2>
                 <span id="activeDayPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-400/15 border border-sky-400/30 text-sky-300 shrink-0">Day 1</span>
               </div>
               <div class="flex flex-wrap items-center gap-2">

@@ -12,7 +12,8 @@ import {
 import {
   renderDashboard,
   updateDashboardClock,
-  refreshMiniSpotlightLayout
+  refreshMiniSpotlightLayout,
+  setDashWeatherOpen
 } from './trip-dashboard.js';
 
 import {
@@ -140,8 +141,11 @@ export function setActiveTab(tabKey, { preserveScroll = false } = {}) {
     btn.setAttribute('aria-selected', String(isActive));
   });
 
-  // 3. Close Global Search Dropdown When Navigating
+  // 3. Close Global Search Dropdown & Collapse Top 7-Day Forecast When Leaving Dashboard
   document.getElementById('globalSearchResults')?.classList.add('hidden');
+  if (nextTab !== 'dashboard') {
+    setDashWeatherOpen(false);
+  }
 
   // 4. Tab-Specific Post-Switch Layout Refresh
   if (nextTab === 'dashboard') {
@@ -368,9 +372,9 @@ function bindGlobalEvents() {
     openChecklistCategoryModal(null);
   });
 
-  // Dashboard 7-Day Weather Expand/Collapse Toggle
+  // Top 7-Day Forecast Drawer "Hide" Button -> Completely Closes the Top Forecast Drawer
   document.getElementById('toggleWeatherForecastBtn')?.addEventListener('click', () => {
-    setWeatherPanelExpanded(!appStore.weatherPanelExpanded);
+    setDashWeatherOpen(false);
   });
 
   // Copy Formatted Rich-Text Personal Notes as Clean Text
@@ -387,12 +391,13 @@ function bindGlobalEvents() {
     if (e.target.id === 'modalOverlay') closeModal();
   });
 
-  // Keyboard Navigation (Escape to close modal/search, Left/Right for Day Carousel)
+  // Keyboard Navigation (Escape to close modal/search/weather drawer, Left/Right for Day Carousel)
   window.addEventListener('keydown', (e) => {
     const modalOpen = !document.getElementById('modalOverlay').classList.contains('hidden');
     if (e.key === 'Escape') {
       if (modalOpen) return closeModal();
       document.getElementById('globalSearchResults')?.classList.add('hidden');
+      setDashWeatherOpen(false);
       return;
     }
     const activeEl = document.activeElement;
@@ -487,7 +492,8 @@ function bindGlobalEvents() {
  */
 bindMobileViewportGuards();
 renderStaticIcons();
-setWeatherPanelExpanded(appStore.weatherPanelExpanded);
+setWeatherPanelExpanded(true);
+setDashWeatherOpen(false);
 setBookiPanelExpanded(appStore.bookiPanelExpanded);
 setNotesPanelExpanded(appStore.notesPanelExpanded);
 setChecklistPanelExpanded(appStore.checklistPanelExpanded);

@@ -41,9 +41,12 @@ import {
   formatMoney,
   getItemHomeTotals,
   getBudgetAnalytics,
-  convertHomeToCurrency,
-  renderBudget
+  convertHomeToCurrency
 } from './trip-budget-estimator.js';
+
+import {
+  renderBudget
+} from './trip-budget-estimator-detail.js';
 
 import {
   getTimeSlotOptions,

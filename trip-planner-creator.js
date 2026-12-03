@@ -42,9 +42,12 @@ import {
   formatMoney,
   getBudgetAnalytics,
   getSupportedCurrencyOptionsHtml,
-  openBudgetModal,
   refreshExchangeRates
 } from './trip-budget-estimator.js';
+
+import {
+  openBudgetModal
+} from './trip-budget-estimator-creator.js';
 
 import {
   openReservationModal

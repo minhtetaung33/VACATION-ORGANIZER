@@ -51,13 +51,20 @@ import {
 import {
   normalizeBudgetState,
   refreshExchangeRates,
-  syncBudgetFromSources,
+  syncBudgetFromSources
+} from './trip-budget-estimator.js';
+
+import {
+  registerBudgetDetailHooks,
   scrollToBudgetRow,
-  renderBudget,
+  renderBudget
+} from './trip-budget-estimator-detail.js';
+
+import {
   openBudgetModal,
   openTravelerModal,
   openCurrencySettingsModal
-} from './trip-budget-estimator.js';
+} from './trip-budget-estimator-creator.js';
 
 import {
   registerDetailHooks,
@@ -134,6 +141,12 @@ registerSpotlightHooks({
   openDayModal,
   confirmDeleteDay,
   openEventModal
+});
+
+registerBudgetDetailHooks({
+  openBudgetModal,
+  openTravelerModal,
+  openCurrencySettingsModal
 });
 
 registerDetailHooks({

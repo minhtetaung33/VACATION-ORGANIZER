@@ -439,7 +439,7 @@ export function openTripsModal() {
 
 /**
  * Add or Edit Trip Day Modal
- * - Calendar Date Picker auto-fills Day Code, Short Date & Title
+ * - Compact Day Code + Choose Calendar Date row (replaces redundant Date Label)
  * - Saving automatically sorts Days & Destination Spotlight chronologically by Date
  */
 export function openDayModal(dayId = null) {
@@ -456,9 +456,6 @@ export function openDayModal(dayId = null) {
   const initShortDay = existing
     ? (existing.shortDay || (initDateParts ? initDateParts.shortDay : `DAY ${displayDayNum}`))
     : (initDateParts ? initDateParts.shortDay : `DAY ${displayDayNum}`);
-  const initShortDate = existing
-    ? (existing.shortDate || (initDateParts ? initDateParts.shortDate : ''))
-    : (initDateParts ? initDateParts.shortDate : '');
   const initTitle = existing
     ? existing.title
     : (initDateParts ? `Day ${displayDayNum} · ${initDateParts.fullDateLabel}` : `Day ${displayDayNum} · `);
@@ -484,38 +481,40 @@ export function openDayModal(dayId = null) {
 
   let dayLocationPicker = null;
   let isSavingDay = false;
+  let dateExplicitlyCleared = false;
 
   openModal({
     title: existing ? 'Edit Day Details' : 'Add New Day',
     bodyHtml: `
       <div class="space-y-3">
-        <!-- Calendar Date Picker (Auto-Arranges Schedule Days & Destination Spotlight by Date) -->
-        <div class="rounded-2xl border border-orange-400/30 bg-gradient-to-r from-orange-500/12 via-sky-500/8 to-indigo-500/10 p-3.5 space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <label for="dIsoDate" class="inline-flex items-center gap-1.5 text-xs font-bold text-orange-200">
-              <span class="text-orange-300">${ICONS.calendarClock}</span>
-              <span>Choose Calendar Date</span>
-            </label>
-            <button id="dClearDateBtn" type="button" class="text-[10px] font-semibold text-white/50 hover:text-white cursor-pointer">Clear Date</button>
-          </div>
-          <div class="flex flex-col sm:flex-row sm:items-center gap-2">
-            <input
-              id="dIsoDate"
-              type="date"
-              class="booki-picker-input w-full sm:w-48 rounded-xl border border-orange-400/35 bg-black/50 px-3 py-2 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-orange-400/45 tabular-nums shrink-0"
-              value="${esc(initIsoDate)}"
-            />
-            <div id="dCalendarPreview" class="text-[11px] leading-snug ${initDateParts ? 'text-sky-200 font-medium' : 'text-white/50'}">
-              ${initDateParts
-                ? `${esc(initDateParts.fullDateLabel)}, ${initDateParts.year} · Auto-sorted by date`
-                : 'Pick a date to auto-fill labels & arrange days chronologically.'}
+        <!-- Day Code + Choose Calendar Date (Replaces Date Label & Auto-Sorts by Date) -->
+        <div class="space-y-1.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="dShort" class="block text-xs font-semibold text-white/60 mb-1">Day Code</label>
+              <input id="dShort" placeholder="FRI" class="${inp}" value="${esc(initShortDay)}" />
+            </div>
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <label for="dIsoDate" class="inline-flex items-center gap-1 text-xs font-semibold text-orange-300/95">
+                  <span class="text-orange-300">${ICONS.calendarClock}</span>
+                  <span>Choose Calendar Date</span>
+                </label>
+                <button id="dClearDateBtn" type="button" class="text-[10px] font-semibold text-white/45 hover:text-white cursor-pointer">Clear</button>
+              </div>
+              <input
+                id="dIsoDate"
+                type="date"
+                class="booki-picker-input ${inp} border-orange-400/35 tabular-nums"
+                value="${esc(initIsoDate)}"
+              />
             </div>
           </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2.5">
-          <div><label class="block text-xs font-semibold text-white/60 mb-1">Day Code</label><input id="dShort" placeholder="FRI" class="${inp}" value="${esc(initShortDay)}" /></div>
-          <div><label class="block text-xs font-semibold text-white/60 mb-1">Date Label</label><input id="dDate" placeholder="Nov 27" class="${inp}" value="${esc(initShortDate)}" /></div>
+          <div id="dCalendarPreview" class="text-[11px] leading-snug ${initDateParts ? 'text-sky-200/90 font-medium' : 'text-white/45'}">
+            ${initDateParts
+              ? `${esc(initDateParts.fullDateLabel)}, ${initDateParts.year} · Auto-sorted by date`
+              : 'Pick a calendar date to auto-fill Day Code & arrange days chronologically.'}
+          </div>
         </div>
 
         <!-- Verified Location (Live Temp) Picker -->
@@ -609,7 +608,9 @@ export function openDayModal(dayId = null) {
           const rawIsoDate = document.getElementById('dIsoDate')?.value.trim() || '';
           const parsedIso = formatIsoDateParts(rawIsoDate);
           const shortDayVal = document.getElementById('dShort').value.trim() || (parsedIso ? parsedIso.shortDay : `DAY ${displayDayNum}`);
-          const shortDateVal = document.getElementById('dDate').value.trim() || (parsedIso ? parsedIso.shortDate : '');
+          const shortDateVal = parsedIso
+            ? parsedIso.shortDate
+            : (existing && !initIsoDate && !dateExplicitlyCleared ? (existing.shortDate || '') : '');
 
           const prevCoords = normalizeLocationCoords(existing?.locationCoords);
           const locationChanged = !existing ||
@@ -692,12 +693,11 @@ export function openDayModal(dayId = null) {
     ]
   });
 
-  // Wire Calendar Date Picker -> Live Sync of Day Code, Date Label & Standard Day Title
+  // Wire Calendar Date Picker -> Live Sync of Day Code & Standard Day Title
   const isoDateInp = document.getElementById('dIsoDate');
   const clearDateBtn = document.getElementById('dClearDateBtn');
   const calPreviewEl = document.getElementById('dCalendarPreview');
   const shortDayInp = document.getElementById('dShort');
-  const shortDateInp = document.getElementById('dDate');
   const titleInp = document.getElementById('dTitle');
   let lastAutoTitle = initDateParts ? `Day ${displayDayNum} · ${initDateParts.fullDateLabel}` : '';
 
@@ -713,17 +713,17 @@ export function openDayModal(dayId = null) {
   };
 
   isoDateInp?.addEventListener('change', () => {
+    dateExplicitlyCleared = false;
     const parts = formatIsoDateParts(isoDateInp.value);
     if (!parts) {
       if (calPreviewEl) {
-        calPreviewEl.className = 'text-[11px] leading-snug text-white/50';
+        calPreviewEl.className = 'text-[11px] leading-snug text-white/45';
         calPreviewEl.textContent = 'No calendar date (placed at end of trip).';
       }
       return;
     }
 
     if (shortDayInp) shortDayInp.value = parts.shortDay;
-    if (shortDateInp) shortDateInp.value = parts.shortDate;
 
     if (titleInp && isAutoDateTitlePattern(titleInp.value)) {
       const nextAuto = `Day ${displayDayNum} · ${parts.fullDateLabel}`;
@@ -732,15 +732,16 @@ export function openDayModal(dayId = null) {
     }
 
     if (calPreviewEl) {
-      calPreviewEl.className = 'text-[11px] leading-snug text-sky-200 font-medium';
+      calPreviewEl.className = 'text-[11px] leading-snug text-sky-200/90 font-medium';
       calPreviewEl.textContent = `${parts.fullDateLabel}, ${parts.year} · Auto-sorted by date`;
     }
   });
 
   clearDateBtn?.addEventListener('click', () => {
+    dateExplicitlyCleared = true;
     if (isoDateInp) isoDateInp.value = '';
     if (calPreviewEl) {
-      calPreviewEl.className = 'text-[11px] leading-snug text-white/50';
+      calPreviewEl.className = 'text-[11px] leading-snug text-white/45';
       calPreviewEl.textContent = 'No calendar date (placed at end of trip).';
     }
   });

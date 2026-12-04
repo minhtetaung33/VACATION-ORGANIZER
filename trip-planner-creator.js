@@ -11,6 +11,9 @@ import {
   resolveCategoryKey,
   getAllCategories,
   getCategoryMeta,
+  formatIsoDateParts,
+  inferIsoDateFromDay,
+  sortTripDaysByDate,
   showToast,
   openModal,
   closeModal,
@@ -23,6 +26,10 @@ import {
   refreshTripTravelRoutes,
   renderHero
 } from './trip-planner.js';
+
+import {
+  isAppCurrentlyLocked
+} from './trip-security.js';
 
 import {
   attachVerifiedLocationPicker,
@@ -106,7 +113,26 @@ function getChangedEventIds(day, snapshot, extraIds = []) {
 }
 
 /**
- * Edit Current Trip Overview OR Create a Brand-New Trip
+ * Suggest the Next Calendar Date (+1 Day After the Latest Dated Day in the Trip)
+ */
+function suggestNextIsoDate(days = []) {
+  const dated = (days || [])
+    .map((d) => formatIsoDateParts(d?.isoDate || inferIsoDateFromDay(d)))
+    .filter(Boolean)
+    .sort((a, b) => (a.isoDate < b.isoDate ? -1 : a.isoDate > b.isoDate ? 1 : 0));
+
+  if (dated.length === 0) return '';
+  const last = dated[dated.length - 1];
+  const nextDt = new Date(last.year, last.month - 1, last.day + 1);
+  if (Number.isNaN(nextDt.getTime())) return '';
+  const y = nextDt.getFullYear();
+  const m = String(nextDt.getMonth() + 1).padStart(2, '0');
+  const d = String(nextDt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Edit Current Trip Overview OR Create a Brand-New Trip (with Optional Day 1 Calendar Start Date)
  */
 export function openHeroModal(mode = 'edit') {
   const isCreate = mode === 'create';
@@ -120,6 +146,7 @@ export function openHeroModal(mode = 'edit') {
         tripLength: '3 days / 2 nights',
         firstDeparture: 'Friday · 9:00 AM',
         hotelPlan: '2 nights',
+        startDate: '',
         startLocation: 'San Diego, CA',
         startLocationFullName: 'San Diego, California, United States',
         startLocationCoords: { lat: 32.7157, lng: -117.1611 }
@@ -130,6 +157,7 @@ export function openHeroModal(mode = 'edit') {
         tripLength: state.meta.tripLength,
         firstDeparture: state.meta.firstDeparture,
         hotelPlan: state.meta.hotelPlan,
+        startDate: state.days[0]?.isoDate || '',
         startLocation: state.days[0]?.location || ''
       };
 
@@ -163,24 +191,30 @@ export function openHeroModal(mode = 'edit') {
             <textarea id="hSub" rows="2" placeholder="Describe the highlights of your trip..." class="${inp}">${esc(defaults.subtitle)}</textarea>
           </div>
           ${isCreate ? `
-            <div class="space-y-1.5">
-              <label class="block text-xs font-semibold text-sky-300/90">Starting Destination <span class="text-white/40 font-normal">(Verify for Day 1 Live Weather &amp; Backdrop)</span></label>
-              <div class="flex items-center gap-1.5">
-                <input
-                  id="hLoc"
-                  autocomplete="off"
-                  placeholder="e.g. San Diego, CA · Tokyo, Japan · Paris, France"
-                  class="${inp} border-sky-400/30 flex-1 min-w-0"
-                  value="${esc(defaults.startLocation)}"
-                />
-                <button
-                  id="hVerifyLocBtn"
-                  type="button"
-                  class="px-3 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-xs font-semibold text-sky-100 transition-all cursor-pointer shrink-0"
-                >Verify</button>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div class="sm:col-span-2 space-y-1.5">
+                <label class="block text-xs font-semibold text-sky-300/90">Starting Destination <span class="text-white/40 font-normal">(Verify for Weather)</span></label>
+                <div class="flex items-center gap-1.5">
+                  <input
+                    id="hLoc"
+                    autocomplete="off"
+                    placeholder="e.g. San Diego, CA · Tokyo, Japan"
+                    class="${inp} border-sky-400/30 flex-1 min-w-0"
+                    value="${esc(defaults.startLocation)}"
+                  />
+                  <button
+                    id="hVerifyLocBtn"
+                    type="button"
+                    class="px-3 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-xs font-semibold text-sky-100 transition-all cursor-pointer shrink-0"
+                  >Verify</button>
+                </div>
+                <div id="hLocSuggestions" class="hidden rounded-2xl border border-sky-400/30 bg-[#141720]/98 backdrop-blur-2xl p-1.5 space-y-1 shadow-2xl shadow-black/70 max-h-52 overflow-y-auto animate-slideDown"></div>
+                <div id="hLocVerifyStatus" class="text-[11px] leading-snug text-white/50"></div>
               </div>
-              <div id="hLocSuggestions" class="hidden rounded-2xl border border-sky-400/30 bg-[#141720]/98 backdrop-blur-2xl p-1.5 space-y-1 shadow-2xl shadow-black/70 max-h-52 overflow-y-auto animate-slideDown"></div>
-              <div id="hLocVerifyStatus" class="text-[11px] leading-snug text-white/50"></div>
+              <div>
+                <label for="hStartDate" class="block text-xs font-semibold text-orange-300/90 mb-1">Day 1 Date <span class="text-white/40 font-normal">(Opt.)</span></label>
+                <input id="hStartDate" type="date" class="booki-picker-input ${inp} border-orange-400/30 tabular-nums" value="${esc(defaults.startDate)}" />
+              </div>
             </div>
           ` : ''}
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -217,12 +251,15 @@ export function openHeroModal(mode = 'edit') {
               return showToast('Please verify the starting destination first', 'error');
             }
 
+            const startDate = document.getElementById('hStartDate')?.value.trim() || '';
+
             const newTrip = createNewDefaultTrip({
               title,
               subtitle,
               tripLength,
               firstDeparture,
               hotelPlan,
+              startDate,
               startLocation: locRes.label,
               startLocationFullName: locRes.fullName,
               startLocationCoords: locRes.coords
@@ -270,9 +307,13 @@ export function openHeroModal(mode = 'edit') {
 }
 
 /**
- * Previous & Saved Trips Switcher Modal (Multi-Currency & Traveler Aware)
+ * Previous & Saved Trips Switcher Modal
+ * - Always allows browsing & switching Trip Dashboards even while locked
+ * - Gates + New Trip and Delete Trip behind the optional PIN / Password
  */
 export function openTripsModal() {
+  const locked = isAppCurrentlyLocked();
+
   const tripCardsHtml = appStore.trips.map((trip, idx) => {
     const isActive = trip.id === appStore.activeTripId;
     const stats = getBudgetAnalytics(trip);
@@ -310,7 +351,7 @@ export function openTripsModal() {
 
           <div class="flex items-center gap-1.5 shrink-0">
             ${!isActive ? `<span class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-white/10 group-hover:bg-sky-500/30 text-white transition-colors">Open</span>` : ''}
-            ${appStore.trips.length > 1 ? `
+            ${appStore.trips.length > 1 && !locked ? `
               <button type="button" data-trip-delete="${esc(trip.id)}" title="Delete Trip" class="p-1.5 rounded-xl text-white/45 hover:text-rose-300 hover:bg-rose-500/20 transition-all opacity-100 sm:opacity-0 sm:group-hover:opacity-100 cursor-pointer">
                 ${ICONS.trash}
               </button>
@@ -325,17 +366,27 @@ export function openTripsModal() {
     title: `My Trips (${appStore.trips.length})`,
     bodyHtml: `
       <div class="space-y-3">
-        <p class="text-xs text-white/60">Select any previous or active trip to open its itinerary, Booki reservations, checklist, budget, and backdrop.</p>
+        <p class="text-xs text-white/60">
+          ${locked
+            ? 'Select any trip below to view its Dashboard. Unlock Nestify with your PIN or Password to create, edit, or delete trips.'
+            : 'Select any previous or active trip to open its Dashboard, schedule, Booki reservations, checklist, budget, and backdrop.'}
+        </p>
         <div class="space-y-2.5">${tripCardsHtml}</div>
       </div>
     `,
     footerButtons: [
       {
-        label: '+ New Trip',
+        label: locked ? 'Unlock · + New Trip' : '+ New Trip',
         variant: 'primary',
         onClick: () => {
           closeModal();
-          openHeroModal('create');
+          plannerHooks.requireUnlock(
+            () => openHeroModal('create'),
+            {
+              title: 'Unlock to Create Trip',
+              reason: 'Enter your PIN or Password to create a new trip.'
+            }
+          );
         }
       },
       { label: 'Close', onClick: closeModal }
@@ -359,33 +410,59 @@ export function openTripsModal() {
       const targetId = btn.dataset.tripDelete;
       const targetTrip = appStore.trips.find((t) => t.id === targetId);
       if (!targetTrip || appStore.trips.length <= 1) return;
-      openConfirmDeleteModal({
-        title: 'Delete Saved Trip',
-        itemName: targetTrip.meta?.title || 'Trip',
-        detail: 'This will permanently remove this trip and all of its days, Booki bookings, budget, and notes.',
-        confirmLabel: 'Yes, Delete Trip',
-        onConfirm: () => {
-          appStore.trips = appStore.trips.filter((t) => t.id !== targetId);
-          if (appStore.activeTripId === targetId) {
-            switchToTrip(appStore.trips[0].id, true);
-          } else {
-            renderHero();
-            scheduleCloudSave();
+
+      plannerHooks.requireUnlock(() => {
+        openConfirmDeleteModal({
+          title: 'Delete Saved Trip',
+          itemName: targetTrip.meta?.title || 'Trip',
+          detail: 'This will permanently remove this trip and all of its days, Booki bookings, budget, and notes.',
+          confirmLabel: 'Yes, Delete Trip',
+          onConfirm: () => {
+            appStore.trips = appStore.trips.filter((t) => t.id !== targetId);
+            if (appStore.activeTripId === targetId) {
+              switchToTrip(appStore.trips[0].id, true);
+            } else {
+              renderHero();
+              scheduleCloudSave();
+            }
+            showToast('Trip deleted');
+            openTripsModal();
           }
-          showToast('Trip deleted');
-          openTripsModal();
-        }
+        });
+      }, {
+        title: 'Unlock to Delete Trip',
+        reason: 'Enter your PIN or Password to delete a saved trip.'
       });
     });
   });
 }
 
 /**
- * Add or Edit Trip Day Modal (with Verified Location Picker, Scene Presets & Custom Photo Links)
+ * Add or Edit Trip Day Modal
+ * - Calendar Date Picker auto-fills Day Code, Short Date & Title
+ * - Saving automatically sorts Days & Destination Spotlight chronologically by Date
  */
 export function openDayModal(dayId = null) {
   const state = appStore.state;
   const existing = dayId ? state.days.find((d) => d.id === dayId) : null;
+  const existingIdx = existing ? state.days.findIndex((d) => d.id === existing.id) : state.days.length;
+  const displayDayNum = existingIdx + 1;
+
+  const initIsoDate = existing
+    ? (existing.isoDate || inferIsoDateFromDay(existing) || '')
+    : suggestNextIsoDate(state.days);
+  const initDateParts = formatIsoDateParts(initIsoDate);
+
+  const initShortDay = existing
+    ? (existing.shortDay || (initDateParts ? initDateParts.shortDay : `DAY ${displayDayNum}`))
+    : (initDateParts ? initDateParts.shortDay : `DAY ${displayDayNum}`);
+  const initShortDate = existing
+    ? (existing.shortDate || (initDateParts ? initDateParts.shortDate : ''))
+    : (initDateParts ? initDateParts.shortDate : '');
+  const initTitle = existing
+    ? existing.title
+    : (initDateParts ? `Day ${displayDayNum} · ${initDateParts.fullDateLabel}` : `Day ${displayDayNum} · `);
+
   const inp = 'w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:outline-none focus:ring-2 focus:ring-sky-400/40 transition-all';
   const currentScene = existing?.scene || 'desert';
   const sceneOptions = [
@@ -412,9 +489,33 @@ export function openDayModal(dayId = null) {
     title: existing ? 'Edit Day Details' : 'Add New Day',
     bodyHtml: `
       <div class="space-y-3">
+        <!-- Calendar Date Picker (Auto-Arranges Schedule Days & Destination Spotlight by Date) -->
+        <div class="rounded-2xl border border-orange-400/30 bg-gradient-to-r from-orange-500/12 via-sky-500/8 to-indigo-500/10 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="dIsoDate" class="inline-flex items-center gap-1.5 text-xs font-bold text-orange-200">
+              <span class="text-orange-300">${ICONS.calendarClock}</span>
+              <span>Choose Calendar Date</span>
+            </label>
+            <button id="dClearDateBtn" type="button" class="text-[10px] font-semibold text-white/50 hover:text-white cursor-pointer">Clear Date</button>
+          </div>
+          <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+            <input
+              id="dIsoDate"
+              type="date"
+              class="booki-picker-input w-full sm:w-48 rounded-xl border border-orange-400/35 bg-black/50 px-3 py-2 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-orange-400/45 tabular-nums shrink-0"
+              value="${esc(initIsoDate)}"
+            />
+            <div id="dCalendarPreview" class="text-[11px] leading-snug ${initDateParts ? 'text-sky-200 font-medium' : 'text-white/50'}">
+              ${initDateParts
+                ? `${esc(initDateParts.fullDateLabel)}, ${initDateParts.year} · Auto-sorted by date`
+                : 'Pick a date to auto-fill labels & arrange days chronologically.'}
+            </div>
+          </div>
+        </div>
+
         <div class="grid grid-cols-2 gap-2.5">
-          <div><label class="block text-xs font-semibold text-white/60 mb-1">Day Code</label><input id="dShort" placeholder="TUE" class="${inp}" value="${esc(existing ? existing.shortDay : `DAY ${state.days.length + 1}`)}" /></div>
-          <div><label class="block text-xs font-semibold text-white/60 mb-1">Date</label><input id="dDate" placeholder="Dec 1" class="${inp}" value="${esc(existing ? existing.shortDate : '')}" /></div>
+          <div><label class="block text-xs font-semibold text-white/60 mb-1">Day Code</label><input id="dShort" placeholder="FRI" class="${inp}" value="${esc(initShortDay)}" /></div>
+          <div><label class="block text-xs font-semibold text-white/60 mb-1">Date Label</label><input id="dDate" placeholder="Nov 27" class="${inp}" value="${esc(initShortDate)}" /></div>
         </div>
 
         <!-- Verified Location (Live Temp) Picker -->
@@ -468,7 +569,7 @@ export function openDayModal(dayId = null) {
           </div>
         </div>
 
-        <div><label class="block text-xs font-semibold text-white/60 mb-1">Full Day Title</label><input id="dTitle" placeholder="Day 5 · Tuesday, Dec 1" class="${inp}" value="${esc(existing ? existing.title : `Day ${state.days.length + 1} · `)}" /></div>
+        <div><label class="block text-xs font-semibold text-white/60 mb-1">Full Day Title</label><input id="dTitle" placeholder="Day 5 · Tuesday, Dec 1" class="${inp}" value="${esc(initTitle)}" /></div>
         <div><label class="block text-xs font-semibold text-white/60 mb-1">Subtitle / Theme</label><input id="dSub" placeholder="Highlights for the day" class="${inp}" value="${esc(existing ? existing.subtitle : '')}" /></div>
         <div><label class="block text-xs font-semibold text-white/60 mb-1">Hotel / Status Tag</label><input id="dTag" placeholder="Hotel: Palm Desert" class="${inp}" value="${esc(existing ? existing.tag : '')}" /></div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -505,6 +606,11 @@ export function openDayModal(dayId = null) {
             return showToast('Please verify the location before saving', 'error');
           }
 
+          const rawIsoDate = document.getElementById('dIsoDate')?.value.trim() || '';
+          const parsedIso = formatIsoDateParts(rawIsoDate);
+          const shortDayVal = document.getElementById('dShort').value.trim() || (parsedIso ? parsedIso.shortDay : `DAY ${displayDayNum}`);
+          const shortDateVal = document.getElementById('dDate').value.trim() || (parsedIso ? parsedIso.shortDate : '');
+
           const prevCoords = normalizeLocationCoords(existing?.locationCoords);
           const locationChanged = !existing ||
             !prevCoords ||
@@ -512,8 +618,9 @@ export function openDayModal(dayId = null) {
             Math.abs(prevCoords.lng - locRes.coords.lng) > 0.001;
 
           const payload = {
-            shortDay: document.getElementById('dShort').value.trim() || `DAY ${state.days.length + 1}`,
-            shortDate: document.getElementById('dDate').value.trim(),
+            isoDate: parsedIso ? parsedIso.isoDate : '',
+            shortDay: shortDayVal,
+            shortDate: shortDateVal,
             location: locRes.label,
             locationFullName: locRes.fullName,
             locationCoords: { lat: locRes.coords.lat, lng: locRes.coords.lng },
@@ -532,29 +639,110 @@ export function openDayModal(dayId = null) {
             noteBody: document.getElementById('dNoteBody').value.trim()
           };
 
+          let savedDayId = existing?.id;
+          const prevOrder = state.days.map((d) => d.id).join('|');
+
           if (existing) {
             if (locationChanged) payload.temp = '--°F';
             Object.assign(existing, payload);
-            showToast(`Day updated (${locRes.label}) · syncing live weather...`);
           } else {
-            state.days.push({ id: uid('day'), temp: '--°F', ...payload, events: [] });
-            appStore.activeCarouselIndex = state.days.length - 1;
-            showToast(`New day added (${locRes.label}) · syncing live weather...`);
+            savedDayId = uid('day');
+            state.days.push({ id: savedDayId, temp: '--°F', ...payload, events: [] });
           }
+
+          // Automatically arrange Schedule Days & Destination Spotlight by Calendar Date
+          sortTripDaysByDate(state, { focusDayId: savedDayId, renumberTitles: true });
+          const orderChanged = prevOrder !== state.days.map((d) => d.id).join('|');
+
           closeModal();
-          updateBackdropForDay(state.days[appStore.activeCarouselIndex]);
-          prefetchCardPhotoForDay(state.days[appStore.activeCarouselIndex]).then(() => renderCarousel());
+
+          const activeDay = state.days[appStore.activeCarouselIndex];
+          updateBackdropForDay(activeDay);
+          if (activeDay) {
+            prefetchCardPhotoForDay(activeDay).then(() => {
+              renderCarousel();
+              plannerHooks.renderDashboard();
+            });
+          }
           renderForecastStrip();
           renderCarousel();
           renderItinerary();
           plannerHooks.syncBudgetFromSources({ silent: true });
           plannerHooks.renderBudget();
+          plannerHooks.renderDashboard();
           syncLiveWeatherForActiveDay();
           refreshTripTravelRoutes();
           scheduleCloudSave();
+
+          if (existing) {
+            showToast(
+              orderChanged
+                ? `Day updated & arranged by date (${locRes.label})`
+                : `Day updated (${locRes.label}) · syncing live weather...`
+            );
+          } else {
+            showToast(
+              parsedIso
+                ? `Added ${parsedIso.shortDate} (${locRes.label}) & sorted by date`
+                : `New day added (${locRes.label}) · syncing live weather...`
+            );
+          }
         }
       }
     ]
+  });
+
+  // Wire Calendar Date Picker -> Live Sync of Day Code, Date Label & Standard Day Title
+  const isoDateInp = document.getElementById('dIsoDate');
+  const clearDateBtn = document.getElementById('dClearDateBtn');
+  const calPreviewEl = document.getElementById('dCalendarPreview');
+  const shortDayInp = document.getElementById('dShort');
+  const shortDateInp = document.getElementById('dDate');
+  const titleInp = document.getElementById('dTitle');
+  let lastAutoTitle = initDateParts ? `Day ${displayDayNum} · ${initDateParts.fullDateLabel}` : '';
+
+  const isAutoDateTitlePattern = (val) => {
+    const trimmed = String(val || '').trim();
+    if (!trimmed) return true;
+    if (lastAutoTitle && trimmed === lastAutoTitle) return true;
+    if (/^Day\s+\d+\s*[·\-:]?\s*$/i.test(trimmed)) return true;
+    if (/^Day\s+\d+\s*[·\-:]\s*(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday),?\s+[A-Za-z]{3,9}\s+\d{1,2}(?:,?\s*\d{4})?$/i.test(trimmed)) {
+      return true;
+    }
+    return false;
+  };
+
+  isoDateInp?.addEventListener('change', () => {
+    const parts = formatIsoDateParts(isoDateInp.value);
+    if (!parts) {
+      if (calPreviewEl) {
+        calPreviewEl.className = 'text-[11px] leading-snug text-white/50';
+        calPreviewEl.textContent = 'No calendar date (placed at end of trip).';
+      }
+      return;
+    }
+
+    if (shortDayInp) shortDayInp.value = parts.shortDay;
+    if (shortDateInp) shortDateInp.value = parts.shortDate;
+
+    if (titleInp && isAutoDateTitlePattern(titleInp.value)) {
+      const nextAuto = `Day ${displayDayNum} · ${parts.fullDateLabel}`;
+      titleInp.value = nextAuto;
+      lastAutoTitle = nextAuto;
+    }
+
+    if (calPreviewEl) {
+      calPreviewEl.className = 'text-[11px] leading-snug text-sky-200 font-medium';
+      calPreviewEl.textContent = `${parts.fullDateLabel}, ${parts.year} · Auto-sorted by date`;
+    }
+  });
+
+  clearDateBtn?.addEventListener('click', () => {
+    if (isoDateInp) isoDateInp.value = '';
+    if (calPreviewEl) {
+      calPreviewEl.className = 'text-[11px] leading-snug text-white/50';
+      calPreviewEl.textContent = 'No calendar date (placed at end of trip).';
+    }
   });
 
   dayLocationPicker = attachVerifiedLocationPicker({
@@ -594,7 +782,7 @@ export function openDayModal(dayId = null) {
 }
 
 /**
- * Delete Trip Day Confirmation (Automatically cleans up synced Budget rows)
+ * Delete Trip Day Confirmation (Re-Numbers Remaining Days & Cleans Up Synced Budget Rows)
  */
 export function confirmDeleteDay(dayId) {
   const state = appStore.state;
@@ -613,12 +801,14 @@ export function confirmDeleteDay(dayId) {
       if (appStore.activeCarouselIndex >= state.days.length) {
         appStore.activeCarouselIndex = Math.max(0, state.days.length - 1);
       }
+      sortTripDaysByDate(state, { renumberTitles: true });
       updateBackdropForDay(state.days[appStore.activeCarouselIndex]);
       renderForecastStrip();
       renderCarousel();
       renderItinerary();
       plannerHooks.syncBudgetFromSources({ silent: true });
       plannerHooks.renderBudget();
+      plannerHooks.renderDashboard();
       syncLiveWeatherForActiveDay();
       scheduleCloudSave();
       showToast('Day deleted');
@@ -823,7 +1013,7 @@ export function openEventModal(dayId, eventId = null, preselectedCategory = null
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
               <label class="block text-[10px] font-semibold text-white/60 mb-1">Currency</label>
-              <select id="evCostCurrency" class="${inp} py-2 text-xs">${getSupportedCurrencyOptionsHtml(defaultCur)}</select>
+              <select id="evCostCurrency" class="${inp} py-2 text-xs">${getSupportedCurrencyOptionsHtml(defaultCur, { budget })}</select>
             </div>
             <div>
               <label class="block text-[10px] font-semibold text-white/60 mb-1">Estimated Cost</label>
@@ -1178,7 +1368,6 @@ export function openCustomCategoriesModal(returnContext = null) {
     appStore.state.customCategories = [];
   }
 
-  // Support both { type: 'event'|'booki'|'budget', ... } and legacy { dayId, eventId }
   const ctx = returnContext
     ? (returnContext.type ? returnContext : { type: 'event', ...returnContext })
     : null;
@@ -1735,6 +1924,8 @@ export function confirmResetPlanner() {
       appStore.expandedBudgetIds.clear();
       const track = document.getElementById('carouselTrack');
       if (track) track.dataset.dayIds = '';
+      const miniTrack = document.getElementById('dashMiniCarouselTrack');
+      if (miniTrack) miniTrack.dataset.dayIds = '';
       updateBackdropForDay(appStore.state.days[0]);
       renderAll();
       prefetchAllDaysWeather();

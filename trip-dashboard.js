@@ -7,6 +7,10 @@ import {
 } from './trip-planner.js';
 
 import {
+  isAppCurrentlyLocked
+} from './trip-security.js';
+
+import {
   REAL_CARD_BACKDROPS,
   REAL_THEME_BACKDROPS,
   resolveSceneForDay,
@@ -204,7 +208,6 @@ async function loadAttractionGalleryForDay(day) {
     if (day.cardLandmark) pushQuery(day.cardLandmark);
     if (day.landmark) pushQuery(day.landmark);
 
-    // Pull real attractions from the day's scheduled stops
     (day.events || []).forEach((ev) => {
       if (queries.length >= 4) return;
       const loc = String(ev?.location || '').trim();
@@ -534,7 +537,7 @@ function renderDashMiniSpotlight() {
         <div class="relative z-10 h-full p-3 flex flex-col justify-between">
           <div class="flex items-center justify-between gap-1.5">
             <span data-mini-badge class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-black/55 border border-white/20 backdrop-blur-md text-white">
-              ${esc(day.shortDay || `DAY ${idx + 1}`)} · ${esc(day.shortDate || '')}
+              ${esc(day.shortDay || `DAY ${idx + 1}`)}${day.shortDate ? ` · ${esc(day.shortDate)}` : ''}
             </span>
             <span data-mini-temp class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-white/18 border border-white/20 backdrop-blur-md text-orange-100 tabular-nums">
               ${esc(day.temp || '72°F')}
@@ -734,7 +737,14 @@ function renderDashBookingTwinCard() {
 
   bodyEl.querySelectorAll('[data-dash-open-res]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      plannerHooks.scrollToReservationCard(btn.dataset.dashOpenRes);
+      const resId = btn.dataset.dashOpenRes;
+      plannerHooks.requireUnlock(
+        () => plannerHooks.scrollToReservationCard(resId),
+        {
+          title: 'Unlock Booki',
+          reason: 'Enter your PIN or Password to view full Booki reservation details.'
+        }
+      );
     });
   });
 }
@@ -969,7 +979,7 @@ function renderDashGoalsAndBadges(tripStats) {
 
 /**
  * ============================================================================
- * 7. GLOBAL SEARCH BAR (Instant Search Across Schedule, Booki, Budget & Pack)
+ * 7. GLOBAL SEARCH BAR (Respects Lock: Dashboard Days Only While Locked)
  * ============================================================================
  */
 function runGlobalSearch(rawQuery) {
@@ -990,10 +1000,12 @@ function runGlobalSearch(rawQuery) {
   }
 
   const state = appStore.state;
+  const locked = isAppCurrentlyLocked();
   const hits = [];
 
+  // 1. Search Trip Days (Allowed on Dashboard even while locked; focuses day on Dashboard if locked)
   (state.days || []).forEach((day, dIdx) => {
-    const dayBlob = `${day.title || ''} ${day.location || ''} ${day.subtitle || ''} ${day.tag || ''}`.toLowerCase();
+    const dayBlob = `${day.title || ''} ${day.location || ''} ${day.subtitle || ''} ${day.tag || ''} ${day.shortDate || ''}`.toLowerCase();
     if (dayBlob.includes(q)) {
       hits.push({
         type: 'Day',
@@ -1002,10 +1014,15 @@ function runGlobalSearch(rawQuery) {
         sub: day.location || day.subtitle || '',
         onSelect: () => {
           setActiveCarouselIndex(dIdx);
-          plannerHooks.setActiveTab('schedule');
+          if (!isAppCurrentlyLocked()) {
+            plannerHooks.setActiveTab('schedule');
+          }
         }
       });
     }
+
+    if (locked) return;
+
     (day.events || []).forEach((ev) => {
       const evBlob = `${ev.text || ''} ${ev.location || ''} ${ev.time || ''}`.toLowerCase();
       if (evBlob.includes(q)) {
@@ -1015,99 +1032,138 @@ function runGlobalSearch(rawQuery) {
           title: ev.text || 'Stop',
           sub: `${day.shortDay || `Day ${dIdx + 1}`} · ${ev.time || ''}${ev.location ? ` · ${ev.location}` : ''}`,
           onSelect: () => {
-            plannerHooks.scrollToTimelineEvent(day.id, ev.id);
+            plannerHooks.requireUnlock(() => {
+              plannerHooks.scrollToTimelineEvent(day.id, ev.id);
+            }, {
+              title: 'Unlock Schedule',
+              reason: 'Enter your PIN or Password to jump to this stop.'
+            });
           }
         });
       }
     });
   });
 
-  (state.reservations || []).forEach((res) => {
-    const blob = `${res.title || ''} ${res.provider || ''} ${res.location || ''} ${res.confirmationNumber || ''} ${res.notes || ''}`.toLowerCase();
-    if (blob.includes(q)) {
-      hits.push({
-        type: 'Booki',
-        tone: 'bg-amber-500/20 text-amber-200 border-amber-400/35',
-        title: res.title || 'Booking',
-        sub: [res.provider, res.confirmationNumber ? `#${res.confirmationNumber}` : '', res.location].filter(Boolean).join(' · '),
-        onSelect: () => {
-          plannerHooks.scrollToReservationCard(res.id);
-        }
-      });
-    }
-  });
+  if (!locked) {
+    // 2. Search Booki Bookings
+    (state.reservations || []).forEach((res) => {
+      const blob = `${res.title || ''} ${res.provider || ''} ${res.location || ''} ${res.confirmationNumber || ''} ${res.notes || ''}`.toLowerCase();
+      if (blob.includes(q)) {
+        hits.push({
+          type: 'Booki',
+          tone: 'bg-amber-500/20 text-amber-200 border-amber-400/35',
+          title: res.title || 'Booking',
+          sub: [res.provider, res.confirmationNumber ? `#${res.confirmationNumber}` : '', res.location].filter(Boolean).join(' · '),
+          onSelect: () => {
+            plannerHooks.requireUnlock(() => {
+              plannerHooks.scrollToReservationCard(res.id);
+            }, {
+              title: 'Unlock Booki',
+              reason: 'Enter your PIN or Password to open Booki reservations.'
+            });
+          }
+        });
+      }
+    });
 
-  const homeCur = state.budget?.homeCurrency || 'USD';
-  (state.budget?.items || []).forEach((item) => {
-    const subText = (item.finalEntries || []).map((e) => e.detail).join(' ');
-    const blob = `${item.label || ''} ${item.note || ''} ${subText}`.toLowerCase();
-    if (blob.includes(q)) {
-      hits.push({
-        type: 'Budget',
-        tone: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/35',
-        title: item.label || 'Expense',
-        sub: `${formatMoney(item.estimated, item.currency || homeCur)} est.${item.note ? ` · ${item.note}` : ''}`,
-        onSelect: () => {
-          appStore.budgetActiveTab = 'expenses';
-          appStore.budgetSourceFilter = 'all';
-          appStore.expandedBudgetIds.add(item.id);
-          plannerHooks.setActiveTab('budget');
-          plannerHooks.renderBudget();
-          requestAnimationFrame(() => {
-            const el = document.querySelector(`[data-budget-row-id="${item.id}"]`);
-            if (el) {
-              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              el.classList.remove('sync-jump-pulse');
-              void el.offsetWidth;
-              el.classList.add('sync-jump-pulse');
+    // 3. Search Budget Items & Travelers
+    const homeCur = state.budget?.homeCurrency || 'USD';
+    (state.budget?.items || []).forEach((item) => {
+      const subText = (item.finalEntries || []).map((e) => e.detail).join(' ');
+      const blob = `${item.label || ''} ${item.note || ''} ${subText}`.toLowerCase();
+      if (blob.includes(q)) {
+        hits.push({
+          type: 'Budget',
+          tone: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/35',
+          title: item.label || 'Expense',
+          sub: `${formatMoney(item.estimated, item.currency || homeCur)} est.${item.note ? ` · ${item.note}` : ''}`,
+          onSelect: () => {
+            plannerHooks.requireUnlock(() => {
+              appStore.budgetActiveTab = 'expenses';
+              appStore.budgetSourceFilter = 'all';
+              appStore.expandedBudgetIds.add(item.id);
+              plannerHooks.setActiveTab('budget');
+              plannerHooks.renderBudget();
+              requestAnimationFrame(() => {
+                const el = document.querySelector(`[data-budget-row-id="${item.id}"]`);
+                if (el) {
+                  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  el.classList.remove('sync-jump-pulse');
+                  void el.offsetWidth;
+                  el.classList.add('sync-jump-pulse');
+                }
+              });
+            }, {
+              title: 'Unlock Budget',
+              reason: 'Enter your PIN or Password to view Budget details.'
+            });
+          }
+        });
+      }
+    });
+
+    (state.budget?.travelers || []).forEach((trv) => {
+      const blob = `${trv.name || ''} ${trv.address || ''} ${trv.dietary || ''} ${trv.gearNeeds || ''} ${trv.loyalty || ''}`.toLowerCase();
+      if (blob.includes(q)) {
+        hits.push({
+          type: 'Traveler',
+          tone: 'bg-violet-500/20 text-violet-200 border-violet-400/35',
+          title: trv.name,
+          sub: [trv.group.toUpperCase(), trv.address || trv.dietary || trv.gearNeeds].filter(Boolean).join(' · '),
+          onSelect: () => {
+            plannerHooks.requireUnlock(() => {
+              appStore.budgetActiveTab = 'travelers';
+              plannerHooks.setActiveTab('budget');
+              plannerHooks.renderBudget();
+            }, {
+              title: 'Unlock Travelers',
+              reason: 'Enter your PIN or Password to view traveler profiles.'
+            });
+          }
+        });
+      }
+    });
+
+    // 4. Search Checklist Items
+    (state.checklists || []).forEach((grp) => {
+      (grp.items || []).forEach((it) => {
+        if (String(it.text || '').toLowerCase().includes(q) || String(grp.title || '').toLowerCase().includes(q)) {
+          hits.push({
+            type: 'Pack',
+            tone: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/35',
+            title: it.text || grp.title,
+            sub: `${grp.title} · ${it.done ? 'Packed ✓' : 'To Pack'}`,
+            onSelect: () => {
+              plannerHooks.setActiveTab('checklist');
             }
           });
         }
       });
-    }
-  });
-
-  (state.budget?.travelers || []).forEach((trv) => {
-    const blob = `${trv.name || ''} ${trv.address || ''} ${trv.dietary || ''} ${trv.gearNeeds || ''} ${trv.loyalty || ''}`.toLowerCase();
-    if (blob.includes(q)) {
-      hits.push({
-        type: 'Traveler',
-        tone: 'bg-violet-500/20 text-violet-200 border-violet-400/35',
-        title: trv.name,
-        sub: [trv.group.toUpperCase(), trv.address || trv.dietary || trv.gearNeeds].filter(Boolean).join(' · '),
-        onSelect: () => {
-          appStore.budgetActiveTab = 'travelers';
-          plannerHooks.setActiveTab('budget');
-          plannerHooks.renderBudget();
-        }
-      });
-    }
-  });
-
-  (state.checklists || []).forEach((grp) => {
-    (grp.items || []).forEach((it) => {
-      if (String(it.text || '').toLowerCase().includes(q) || String(grp.title || '').toLowerCase().includes(q)) {
-        hits.push({
-          type: 'Pack',
-          tone: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/35',
-          title: it.text || grp.title,
-          sub: `${grp.title} · ${it.done ? 'Packed ✓' : 'To Pack'}`,
-          onSelect: () => {
-            plannerHooks.setActiveTab('checklist');
-          }
-        });
-      }
     });
-  });
+  }
 
   const shown = hits.slice(0, 10);
-  if (shown.length === 0) {
+  const lockedNoticeHtml = locked ? `
+    <button
+      type="button"
+      id="searchUnlockMoreBtn"
+      class="w-full text-left flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/14 hover:bg-amber-500/24 border border-amber-400/35 text-xs text-amber-100 transition-colors cursor-pointer"
+    >
+      <span class="inline-flex items-center gap-2 min-w-0">
+        <span class="text-amber-300 shrink-0">${ICONS.lock}</span>
+        <span class="truncate">Unlock to search Stops, Booki, Budget &amp; Checklist</span>
+      </span>
+      <span class="text-[10px] font-bold text-amber-200 shrink-0">Unlock →</span>
+    </button>
+  ` : '';
+
+  if (shown.length === 0 && !locked) {
     resultsBox.innerHTML = `<div class="px-3 py-4 text-center text-xs text-white/50">No matches for "<strong class="text-white/80">${esc(rawQuery)}</strong>"</div>`;
     resultsBox.classList.remove('hidden');
     return;
   }
 
-  resultsBox.innerHTML = shown.map((h, idx) => `
+  resultsBox.innerHTML = (shown.length > 0 ? shown.map((h, idx) => `
     <button
       type="button"
       data-search-hit="${idx}"
@@ -1119,7 +1175,7 @@ function runGlobalSearch(rawQuery) {
         ${h.sub ? `<div class="text-[10px] text-white/55 truncate mt-0.5">${esc(h.sub)}</div>` : ''}
       </div>
     </button>
-  `).join('');
+  `).join('') : `<div class="px-3 py-2 text-center text-[11px] text-white/50">No matching Dashboard days for "<strong class="text-white/80">${esc(rawQuery)}</strong>"</div>`) + lockedNoticeHtml;
 
   resultsBox.classList.remove('hidden');
 
@@ -1128,6 +1184,16 @@ function runGlobalSearch(rawQuery) {
       const hit = shown[Number(btn.dataset.searchHit)];
       resultsBox.classList.add('hidden');
       if (hit?.onSelect) hit.onSelect();
+    });
+  });
+
+  document.getElementById('searchUnlockMoreBtn')?.addEventListener('click', () => {
+    resultsBox.classList.add('hidden');
+    plannerHooks.requireUnlock(() => {
+      runGlobalSearch(rawQuery);
+    }, {
+      title: 'Unlock Full Search',
+      reason: 'Enter your PIN or Password to search across Schedule, Booki, Budget & Checklist.'
     });
   });
 }
@@ -1206,16 +1272,21 @@ function bindDashboardControlsOnce() {
     setDashWeatherOpen(!dashState.weatherSectionOpen, { scrollIntoView: !dashState.weatherSectionOpen });
   });
 
-  // Dotted Map Click -> Opens Full Mapify Tab
+  // Dotted Map Click -> Opens Full Mapify Tab (Automatically prompts unlock if locked)
   document.getElementById('dashDottedMapContainer')?.addEventListener('click', () => {
     plannerHooks.setActiveTab('mapify');
   });
 
-  // Top-Right Traveler Avatars -> Opens Budget -> Travelers Tab
+  // Top-Right Traveler Avatars -> Gates Behind Optional Lock Before Opening Budget -> Travelers
   document.getElementById('topBarTravelerAvatars')?.addEventListener('click', () => {
-    appStore.budgetActiveTab = 'travelers';
-    plannerHooks.setActiveTab('budget');
-    plannerHooks.renderBudget();
+    plannerHooks.requireUnlock(() => {
+      appStore.budgetActiveTab = 'travelers';
+      plannerHooks.setActiveTab('budget');
+      plannerHooks.renderBudget();
+    }, {
+      title: 'Unlock Travelers',
+      reason: 'Enter your PIN or Password to view Traveler profiles and Budget details.'
+    });
   });
 
   // Global Search Wiring

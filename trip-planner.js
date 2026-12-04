@@ -6,7 +6,7 @@ import {
 } from './trip-timeline-engine.js';
 
 /**
- * Crisp Inline SVG Icon Library (Shared Across Dashboard, Timeline, Booki, Budget, Checklist & Mapify)
+ * Crisp Inline SVG Icon Library (Shared Across Dashboard, Timeline, Booki, Budget, Checklist, Security & Mapify)
  */
 export const ICONS = {
   booki: `<svg viewBox="0 0 32 32" fill="none" class="w-6 h-6">
@@ -464,6 +464,12 @@ export const plannerHooks = {
   renderBudget: () => {},
   renderReservations: () => {},
   setActiveTab: () => {},
+  requireUnlock: (fn) => {
+    if (typeof fn === 'function') fn();
+    return true;
+  },
+  updateLockUiIndicators: () => {},
+  normalizeAppLock: (raw) => (raw && raw.enabled && raw.hash && raw.salt ? raw : null),
   updateBackdropForDay: () => {},
   syncLiveWeatherForActiveDay: () => {},
   prefetchAllDaysWeather: () => {},
@@ -512,6 +518,230 @@ export function scheduleDashboardRefresh() {
     dashboardRafId = null;
     plannerHooks.renderDashboard();
   });
+}
+
+/**
+ * ============================================================================
+ * CALENDAR DATE PARSING & AUTOMATIC CHRONOLOGICAL DAY SORTING ENGINE
+ * ============================================================================
+ */
+const DAY_SHORT_WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const DAY_FULL_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAY_SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAY_MONTH_LOOKUP = {
+  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+  may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
+  sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+};
+
+export function formatIsoDateParts(isoDate) {
+  const m = String(isoDate || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const dt = new Date(year, month - 1, day);
+  if (
+    Number.isNaN(dt.getTime()) ||
+    dt.getFullYear() !== year ||
+    dt.getMonth() !== month - 1 ||
+    dt.getDate() !== day
+  ) {
+    return null;
+  }
+  const shortDay = DAY_SHORT_WEEKDAYS[dt.getDay()];
+  const fullWeekday = DAY_FULL_WEEKDAYS[dt.getDay()];
+  const shortMonth = DAY_SHORT_MONTHS[dt.getMonth()];
+  const shortDate = `${shortMonth} ${day}`;
+  return {
+    isoDate: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+    year,
+    month,
+    day,
+    shortDay,
+    fullWeekday,
+    shortDate,
+    fullDateLabel: `${fullWeekday}, ${shortDate}`
+  };
+}
+
+function parseLooseDateToken(rawText) {
+  const text = String(rawText || '').trim();
+  if (!text) return null;
+
+  const isoMatch = text.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
+  if (isoMatch) {
+    const year = Number(isoMatch[1]);
+    const month = Number(isoMatch[2]);
+    const day = Number(isoMatch[3]);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return { year, month, day };
+    }
+  }
+
+  const monMatch = text.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?\b/i);
+  if (monMatch) {
+    const month = DAY_MONTH_LOOKUP[monMatch[1].toLowerCase()];
+    const day = Number(monMatch[2]);
+    const year = monMatch[3] ? Number(monMatch[3]) : null;
+    if (month && day >= 1 && day <= 31) {
+      return { year, month, day };
+    }
+  }
+
+  const slashMatch = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+  if (slashMatch) {
+    const month = Number(slashMatch[1]);
+    const day = Number(slashMatch[2]);
+    let year = slashMatch[3] ? Number(slashMatch[3]) : null;
+    if (year !== null && year < 100) year += 2000;
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return { year, month, day };
+    }
+  }
+
+  return null;
+}
+
+export function inferIsoDateFromDay(day, fallbackYear = new Date().getFullYear()) {
+  if (!day || typeof day !== 'object') return '';
+  const validDirect = formatIsoDateParts(day.isoDate);
+  if (validDirect) return validDirect.isoDate;
+
+  const tok = parseLooseDateToken(day.shortDate) || parseLooseDateToken(day.title);
+  if (!tok) return '';
+
+  const year = tok.year || fallbackYear;
+  const candidate = `${year}-${String(tok.month).padStart(2, '0')}-${String(tok.day).padStart(2, '0')}`;
+  return formatIsoDateParts(candidate) ? candidate : '';
+}
+
+function backfillTripDayIsoDates(days, reservations = []) {
+  if (!Array.isArray(days) || days.length === 0) return;
+
+  // Detect base year from any already-dated day or reservation, otherwise current year
+  let baseYear = new Date().getFullYear();
+  for (const d of days) {
+    const direct = formatIsoDateParts(d?.isoDate);
+    if (direct) {
+      baseYear = direct.year;
+      break;
+    }
+    const tok = parseLooseDateToken(d?.shortDate) || parseLooseDateToken(d?.title);
+    if (tok?.year) {
+      baseYear = tok.year;
+      break;
+    }
+  }
+  if (Array.isArray(reservations)) {
+    for (const r of reservations) {
+      const m = String(r?.startDate || '').match(/^(\d{4})-\d{2}-\d{2}$/);
+      if (m) {
+        baseYear = Number(m[1]);
+        break;
+      }
+    }
+  }
+
+  let runningYear = baseYear;
+  let prevMonth = null;
+  let prevDay = null;
+
+  days.forEach((d) => {
+    if (!d || typeof d !== 'object') return;
+    const direct = formatIsoDateParts(d.isoDate);
+    if (direct) {
+      d.isoDate = direct.isoDate;
+      runningYear = direct.year;
+      prevMonth = direct.month;
+      prevDay = direct.day;
+      return;
+    }
+
+    const tok = parseLooseDateToken(d.shortDate) || parseLooseDateToken(d.title);
+    if (!tok) {
+      d.isoDate = '';
+      return;
+    }
+
+    let yr = tok.year;
+    if (yr === null) {
+      if (prevMonth !== null && (tok.month < prevMonth || (tok.month === prevMonth && tok.day < prevDay))) {
+        runningYear += 1;
+      }
+      yr = runningYear;
+    } else {
+      runningYear = yr;
+    }
+
+    const iso = `${yr}-${String(tok.month).padStart(2, '0')}-${String(tok.day).padStart(2, '0')}`;
+    if (formatIsoDateParts(iso)) {
+      d.isoDate = iso;
+      prevMonth = tok.month;
+      prevDay = tok.day;
+    } else {
+      d.isoDate = '';
+    }
+  });
+}
+
+/**
+ * Arrange Trip Days Chronologically by Calendar Date (Earliest -> Latest)
+ * - Undated days stay safely at the end in their original order
+ * - Auto re-numbers "Day X · ..." titles and keeps the active/edited day focused
+ */
+export function sortTripDaysByDate(trip = appStore.state, { focusDayId = null, renumberTitles = true } = {}) {
+  if (!trip || !Array.isArray(trip.days) || trip.days.length === 0) return 0;
+
+  const isActiveTrip = trip === appStore.state;
+  const keepDayId = focusDayId || (isActiveTrip ? trip.days[appStore.activeCarouselIndex]?.id : null);
+  const prevOrder = trip.days.map((d) => d.id).join('|');
+
+  const indexed = trip.days.map((day, origIdx) => {
+    const valid = formatIsoDateParts(day?.isoDate);
+    day.isoDate = valid ? valid.isoDate : '';
+    return { day, iso: day.isoDate, origIdx };
+  });
+
+  indexed.sort((a, b) => {
+    if (a.iso && b.iso) {
+      if (a.iso !== b.iso) return a.iso < b.iso ? -1 : 1;
+      return a.origIdx - b.origIdx;
+    }
+    if (a.iso && !b.iso) return -1;
+    if (!a.iso && b.iso) return 1;
+    return a.origIdx - b.origIdx;
+  });
+
+  trip.days = indexed.map((entry) => entry.day);
+
+  if (renumberTitles) {
+    trip.days.forEach((day, idx) => {
+      if (typeof day.title === 'string' && /^Day\s+\d+\b/i.test(day.title.trim())) {
+        day.title = day.title.trim().replace(/^Day\s+\d+\b/i, `Day ${idx + 1}`);
+      }
+      if (!day.isoDate && typeof day.shortDay === 'string' && /^DAY\s+\d+$/i.test(day.shortDay.trim())) {
+        day.shortDay = `DAY ${idx + 1}`;
+      }
+    });
+  }
+
+  const nextOrder = trip.days.map((d) => d.id).join('|');
+  const nextFocusIdx = keepDayId
+    ? Math.max(0, trip.days.findIndex((d) => d.id === keepDayId))
+    : 0;
+
+  if (isActiveTrip) {
+    appStore.activeCarouselIndex = Math.min(nextFocusIdx, Math.max(0, trip.days.length - 1));
+    if (prevOrder !== nextOrder) {
+      const track = document.getElementById('carouselTrack');
+      if (track) track.dataset.dayIds = '';
+      const miniTrack = document.getElementById('dashMiniCarouselTrack');
+      if (miniTrack) miniTrack.dataset.dayIds = '';
+    }
+  }
+
+  return nextFocusIdx;
 }
 
 /**
@@ -732,6 +962,7 @@ export function createInitialState() {
     days: [
       {
         id: 'day-1',
+        isoDate: '2026-11-27',
         shortDay: 'FRI',
         shortDate: 'Nov 27',
         temp: '68°F',
@@ -760,6 +991,7 @@ export function createInitialState() {
       },
       {
         id: 'day-2',
+        isoDate: '2026-11-28',
         shortDay: 'SAT',
         shortDate: 'Nov 28',
         temp: '74°F',
@@ -792,6 +1024,7 @@ export function createInitialState() {
       },
       {
         id: 'day-3',
+        isoDate: '2026-11-29',
         shortDay: 'SUN',
         shortDate: 'Nov 29',
         temp: '71°F',
@@ -824,6 +1057,7 @@ export function createInitialState() {
       },
       {
         id: 'day-4',
+        isoDate: '2026-11-30',
         shortDay: 'MON',
         shortDate: 'Nov 30',
         temp: '69°F',
@@ -1096,6 +1330,7 @@ export function createNewDefaultTrip({
   tripLength = '3 days / 2 nights',
   firstDeparture = 'Friday · 9:00 AM',
   hotelPlan = '2 nights',
+  startDate = '',
   startLocation = 'San Diego, CA',
   startLocationFullName = 'San Diego, California, United States',
   startLocationCoords = { lat: 32.7157, lng: -117.1611 }
@@ -1103,6 +1338,7 @@ export function createNewDefaultTrip({
   const loc = String(startLocation || '').trim() || 'San Diego, CA';
   const safeCoords = normalizeLocationCoords(startLocationCoords);
   const fullLoc = String(startLocationFullName || '').trim() || loc;
+  const dateParts = formatIsoDateParts(startDate);
 
   const trip = {
     id: uid('trip'),
@@ -1118,8 +1354,9 @@ export function createNewDefaultTrip({
     days: [
       {
         id: uid('day'),
-        shortDay: 'DAY 1',
-        shortDate: 'Arrival',
+        isoDate: dateParts ? dateParts.isoDate : '',
+        shortDay: dateParts ? dateParts.shortDay : 'DAY 1',
+        shortDate: dateParts ? dateParts.shortDate : 'Arrival',
         temp: '--°F',
         location: loc,
         locationFullName: fullLoc,
@@ -1131,7 +1368,7 @@ export function createNewDefaultTrip({
         useScenePreset: false,
         customBgUrl: '',
         customCardUrl: '',
-        title: `Day 1 · Arrive in ${loc}`,
+        title: dateParts ? `Day 1 · ${dateParts.fullDateLabel}` : `Day 1 · Arrive in ${loc}`,
         subtitle: `${loc} · Check in, explore & kick off the trip`,
         tag: `Hotel: ${loc}`,
         noteTitle: 'Arrival tip',
@@ -1208,6 +1445,8 @@ export const appStore = {
   trips: [initialTrip],
   activeTripId: initialTrip.id,
   state: initialTrip,
+  appLock: null,                  // Optional persisted { enabled, mode: 'pin'|'password', salt, hash, updatedAt }
+  isAppUnlocked: false,           // Memory-only: always resets to false on page refresh
   activeTab: 'dashboard',         // 'dashboard' | 'schedule' | 'mapify' | 'booki' | 'budget' | 'checklist'
   activeWeatherData: null,        // Latest live weather + timezone for active day
   activeCarouselIndex: 0,
@@ -1254,6 +1493,7 @@ export function normalizeTripObject(rawTrip, fallbackIdx = 0) {
     const safeCoords = normalizeLocationCoords(d?.locationCoords);
     return {
       ...d,
+      isoDate: typeof d?.isoDate === 'string' ? d.isoDate.trim() : '',
       locationCoords: safeCoords,
       locationFullName: typeof d?.locationFullName === 'string' ? d.locationFullName : '',
       locationVerified: Boolean(safeCoords && d?.locationVerified !== false)
@@ -1262,6 +1502,9 @@ export function normalizeTripObject(rawTrip, fallbackIdx = 0) {
 
   const bookiNotes = plannerHooks.normalizeTripBookiAndNotes(rawTrip, isDefaultThanksgiving, base);
   const normalizedBudget = plannerHooks.normalizeBudgetState(rawTrip?.budget, base.budget);
+
+  // Backfill calendar isoDate for legacy days and arrange chronologically
+  backfillTripDayIsoDates(normalizedDays, bookiNotes.reservations);
 
   const merged = {
     ...base,
@@ -1278,12 +1521,16 @@ export function normalizeTripObject(rawTrip, fallbackIdx = 0) {
     notesHtml: bookiNotes.notesHtml
   };
   delete merged.links;
+  sortTripDaysByDate(merged, { renumberTitles: false });
   normalizeTripSchedules(merged);
   return merged;
 }
 
 export function applyParsedPayload(parsed) {
   if (!parsed || typeof parsed !== 'object') return false;
+
+  appStore.appLock = plannerHooks.normalizeAppLock(parsed.appLock);
+
   if (Array.isArray(parsed.trips) && parsed.trips.length > 0) {
     appStore.trips = parsed.trips.map((t, idx) => normalizeTripObject(t, idx));
     appStore.activeTripId = appStore.trips.some((t) => t.id === parsed.activeTripId)
@@ -1338,6 +1585,11 @@ export function switchToTrip(tripId, silent = false) {
   const miniTrack = document.getElementById('dashMiniCarouselTrack');
   if (miniTrack) miniTrack.dataset.dayIds = '';
 
+  // Keep locked users safely on Dashboard when browsing different Trip Dashboards
+  if (appStore.appLock?.enabled && !appStore.isAppUnlocked && appStore.activeTab !== 'dashboard') {
+    plannerHooks.setActiveTab('dashboard', { force: true, preserveScroll: true });
+  }
+
   plannerHooks.syncBudgetFromSources({ silent: true });
   plannerHooks.updateBackdropForDay(appStore.state.days[0]);
   plannerHooks.renderAll();
@@ -1346,7 +1598,12 @@ export function switchToTrip(tripId, silent = false) {
   plannerHooks.prefetchAllCardPhotos();
   plannerHooks.refreshExchangeRates();
   refreshTripTravelRoutes();
-  scheduleCloudSave();
+
+  // Only persist activeTripId change if unlocked (so locked guests browsing Trip Dashboards don't overwrite cloud)
+  if (!appStore.appLock?.enabled || appStore.isAppUnlocked) {
+    scheduleCloudSave();
+  }
+
   plannerHooks.checkAndCelebrateVacation({ resetTripGuard: true });
   if (!silent) showToast(`Switched to "${appStore.state.meta.title}"`);
 }
@@ -1384,6 +1641,7 @@ function isPristineDefaultPayload(payloadStr) {
   try {
     const parsed = typeof payloadStr === 'string' ? JSON.parse(payloadStr) : payloadStr;
     if (!parsed || !Array.isArray(parsed.trips) || parsed.trips.length !== 1) return false;
+    if (parsed.appLock?.enabled) return false;
     const t = parsed.trips[0];
     if (t?.id !== 'trip-thanksgiving-default') return false;
     if (t?.meta?.title !== 'Welcome to your Thanksgiving Getaway') return false;
@@ -1476,6 +1734,12 @@ function refreshUiAfterHydration({ celebrate = false } = {}) {
     const miniTrack = document.getElementById('dashMiniCarouselTrack');
     if (miniTrack) miniTrack.dataset.dayIds = '';
 
+    // Enforce Dashboard-only view if lock is active and session is not unlocked
+    if (appStore.appLock?.enabled && !appStore.isAppUnlocked && appStore.activeTab !== 'dashboard') {
+      plannerHooks.setActiveTab('dashboard', { force: true, preserveScroll: true });
+    }
+    plannerHooks.updateLockUiIndicators();
+
     plannerHooks.syncBudgetFromSources({ silent: true });
     plannerHooks.renderAll();
     if (appStore.state.days[appStore.activeCarouselIndex]) {
@@ -1534,8 +1798,9 @@ export function serializeStateForCloud() {
     notesHtml: typeof trip.notesHtml === 'string' ? trip.notesHtml : ''
   }));
   return JSON.stringify({
-    version: 7,
+    version: 8,
     activeTripId: appStore.activeTripId,
+    appLock: plannerHooks.normalizeAppLock(appStore.appLock),
     trips: cleanTrips
   });
 }
@@ -1763,6 +2028,7 @@ export function renderStaticIcons() {
     const el = document.getElementById(id);
     if (el) el.innerHTML = html;
   };
+  setHtml('appLockIcon', ICONS.unlock);
   setHtml('editHeroInlineBtn', ICONS.edit);
   setHtml('addDayIcon', ICONS.plus);
   setHtml('addNewTripIcon', ICONS.newTrip);
@@ -1791,6 +2057,8 @@ export function renderStaticIcons() {
   setHtml('toggleChecklistIcon', appStore.checklistPanelExpanded ? ICONS.eyeOff : ICONS.eye);
   setHtml('openChecklistTemplatesIcon', ICONS.template);
   setHtml('addChecklistCategoryIcon', ICONS.plus);
+
+  plannerHooks.updateLockUiIndicators();
 }
 
 export function updateClock() {

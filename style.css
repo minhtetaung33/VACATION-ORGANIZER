@@ -133,6 +133,162 @@ body::-webkit-scrollbar,
 }
 
 /* ============================================================================
+   NESTIFY PLAYFUL ANIMATED BRAND LOGO & OPTIONAL PIN/PASSWORD LOCK UI
+   ============================================================================ */
+.nestify-logo-badge {
+  transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 260ms ease;
+}
+
+.nestify-brand:hover .nestify-logo-badge {
+  transform: scale(1.08) rotate(-3deg);
+  box-shadow:
+    0 10px 26px -6px rgba(251, 146, 60, 0.55),
+    0 6px 20px -4px rgba(56, 189, 248, 0.45);
+}
+
+.nestify-brand:active .nestify-logo-badge {
+  transform: scale(0.95);
+}
+
+.nestify-bird {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: nestifyBirdBob 3.2s ease-in-out infinite;
+}
+
+.nestify-brand:hover .nestify-bird {
+  animation: nestifyBirdHop 0.58s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.nestify-wing {
+  transform-box: fill-box;
+  transform-origin: right center;
+  animation: nestifyWingFlutter 2.8s ease-in-out infinite;
+}
+
+.nestify-brand:hover .nestify-wing {
+  animation: nestifyWingFlutter 0.45s ease-in-out infinite;
+}
+
+.nestify-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nestifyEyeBlink 4.6s ease-in-out infinite;
+}
+
+.nestify-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nestifyStarTwinkle 2.5s ease-in-out infinite;
+}
+
+.nestify-star-mini {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nestifyStarTwinkle 3.1s ease-in-out 0.9s infinite;
+}
+
+.nestify-nest {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nestifyNestSway 4.8s ease-in-out infinite;
+}
+
+@keyframes nestifyBirdBob {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  45%      { transform: translateY(-1.5px) rotate(-2deg); }
+  75%      { transform: translateY(-0.6px) rotate(2deg); }
+}
+
+@keyframes nestifyBirdHop {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  45%      { transform: translateY(-2.8px) scale(1.04) rotate(-3deg); }
+  75%      { transform: translateY(0px) scale(0.97) rotate(2deg); }
+}
+
+@keyframes nestifyWingFlutter {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  72%           { transform: rotate(-16deg) translateY(-0.5px); }
+  84%           { transform: rotate(6deg); }
+  92%           { transform: rotate(-11deg); }
+}
+
+@keyframes nestifyEyeBlink {
+  0%, 44%, 49%, 100% { transform: scaleY(1); }
+  46.5%              { transform: scaleY(0.12); }
+}
+
+@keyframes nestifyStarTwinkle {
+  0%, 100% { transform: scale(0.84) rotate(0deg); opacity: 0.7; }
+  50%      { transform: scale(1.18) rotate(14deg); opacity: 1; }
+}
+
+@keyframes nestifyNestSway {
+  0%, 100% { transform: rotate(0deg); }
+  50%      { transform: rotate(1.4deg); }
+}
+
+/* Optional App PIN / Password Security Lock Styles */
+.app-lock-btn.is-locked {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(244, 63, 94, 0.24));
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+  box-shadow: 0 0 18px -4px rgba(251, 191, 36, 0.45);
+}
+
+.app-lock-btn.is-unlocked {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.48);
+  color: #a7f3d0;
+}
+
+.app-nav-lock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fcd34d;
+  opacity: 0.9;
+  margin-left: 0.05rem;
+}
+
+.app-nav-tab.is-locked-tab {
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.app-nav-tab.is-locked-tab:hover {
+  color: #fef3c7;
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.mobile-dock-lock {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(245, 158, 11, 0.28);
+  border: 1px solid rgba(251, 191, 36, 0.6);
+  color: #fde68a;
+  pointer-events: none;
+}
+
+.lock-shake {
+  animation: lockShakeX 380ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes lockShakeX {
+  0%, 100% { transform: translateX(0); }
+  20%      { transform: translateX(-7px); }
+  40%      { transform: translateX(6px); }
+  60%      { transform: translateX(-5px); }
+  80%      { transform: translateX(4px); }
+}
+
+/* ============================================================================
    FLOATING FROSTED GLASS APP SHELL, SINGLE-ROW GLOWING TABS & BENTO DASHBOARD
    ============================================================================ */
 .glass-app-frame {
@@ -257,6 +413,7 @@ body::-webkit-scrollbar,
 }
 
 .mobile-dock-btn {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2319,6 +2476,13 @@ body::-webkit-scrollbar,
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .nestify-bird,
+  .nestify-wing,
+  .nestify-eyes,
+  .nestify-star,
+  .nestify-star-mini,
+  .nestify-nest,
+  .lock-shake,
   .dash-section-icon svg,
   .schedule-cute-icon,
   .dash-map-arc,

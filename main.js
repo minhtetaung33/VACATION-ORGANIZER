@@ -10,6 +10,15 @@ import {
 } from './trip-planner.js';
 
 import {
+  normalizeAppLock,
+  isTabProtected,
+  isAppCurrentlyLocked,
+  requireUnlock,
+  updateLockUiIndicators,
+  openSecuritySettingsModal
+} from './trip-security.js';
+
+import {
   renderDashboard,
   updateDashboardClock,
   refreshMiniSpotlightLayout,
@@ -108,6 +117,15 @@ import {
 
 const VALID_APP_TABS = ['dashboard', 'schedule', 'mapify', 'booki', 'budget', 'checklist'];
 
+const TAB_LABELS = {
+  dashboard: 'Dashboard',
+  schedule: 'Schedule',
+  mapify: 'Mapify',
+  booki: 'Booki',
+  budget: 'Budget',
+  checklist: 'Checklist'
+};
+
 /**
  * Sync Focused Day vs All Days Toggle Pills Across Schedule & Mapify Tabs
  */
@@ -123,9 +141,23 @@ function syncMapifyScopeButtons() {
 
 /**
  * Master Workspace Tab Switcher (Desktop Nav Bar + Mobile Bottom Dock + Smart Cross-Links)
+ * - Gates Schedule, Mapify, Booki, Budget & Checklist behind optional PIN / Password
  */
-export function setActiveTab(tabKey, { preserveScroll = false } = {}) {
+export function setActiveTab(tabKey, { preserveScroll = false, force = false } = {}) {
   const nextTab = VALID_APP_TABS.includes(tabKey) ? tabKey : 'dashboard';
+
+  if (!force && isTabProtected(nextTab) && isAppCurrentlyLocked()) {
+    const label = TAB_LABELS[nextTab] || nextTab;
+    requireUnlock(
+      () => setActiveTab(nextTab, { preserveScroll, force: true }),
+      {
+        title: `Unlock ${label}`,
+        reason: `Enter your PIN or Password to open ${label} and access your protected Nestify tabs.`
+      }
+    );
+    return;
+  }
+
   appStore.activeTab = nextTab;
 
   // 1. Toggle Tab Panels
@@ -161,6 +193,8 @@ export function setActiveTab(tabKey, { preserveScroll = false } = {}) {
     });
   }
 
+  updateLockUiIndicators();
+
   if (!preserveScroll) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -176,6 +210,9 @@ registerPlannerHooks({
   renderBudget,
   renderReservations,
   setActiveTab,
+  requireUnlock,
+  updateLockUiIndicators,
+  normalizeAppLock,
   updateBackdropForDay,
   syncLiveWeatherForActiveDay,
   prefetchAllDaysWeather,
@@ -264,7 +301,7 @@ function bindMobileViewportGuards() {
 }
 
 /**
- * Bind Global UI Controls, Tab Navigation, Touch Swipe & Keyboard Shortcuts
+ * Bind Global UI Controls, Tab Navigation, Lock Button, Touch Swipe & Keyboard Shortcuts
  */
 function bindGlobalEvents() {
   // Primary Navigation Tabs (Top Glass Bar + Mobile Bottom Dock)
@@ -281,17 +318,65 @@ function bindGlobalEvents() {
     });
   });
 
-  // Top Bar & Trip Overview Controls
-  document.getElementById('editHeroInlineBtn')?.addEventListener('click', () => openHeroModal('edit'));
-  document.getElementById('addDayBtn')?.addEventListener('click', () => openDayModal(null));
-  document.querySelectorAll('[data-open-add-day]').forEach((btn) => {
-    btn.addEventListener('click', () => openDayModal(null));
+  // Optional PIN / Password Security Lock Button
+  document.getElementById('appLockBtn')?.addEventListener('click', () => {
+    openSecuritySettingsModal();
   });
-  document.getElementById('addNewTripBtn')?.addEventListener('click', () => openHeroModal('create'));
+
+  // Trips Switcher (Always Open so Locked Viewers Can Browse Different Trip Dashboards)
   document.getElementById('switchTripsBtn')?.addEventListener('click', openTripsModal);
-  document.getElementById('savePdfBtn')?.addEventListener('click', openSavePdfFlow);
-  document.getElementById('resetPlannerBtn')?.addEventListener('click', confirmResetPlanner);
-  document.getElementById('manageCategoriesBtn')?.addEventListener('click', () => openCustomCategoriesModal(null));
+
+  // Protected Top Bar & Dashboard Mutating / Export Controls
+  document.getElementById('editHeroInlineBtn')?.addEventListener('click', () => {
+    requireUnlock(() => openHeroModal('edit'), {
+      title: 'Unlock to Edit Trip',
+      reason: 'Enter your PIN or Password to edit trip details.'
+    });
+  });
+
+  document.getElementById('addDayBtn')?.addEventListener('click', () => {
+    requireUnlock(() => openDayModal(null), {
+      title: 'Unlock to Add Day',
+      reason: 'Enter your PIN or Password to add a new day to this trip.'
+    });
+  });
+
+  document.querySelectorAll('[data-open-add-day]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      requireUnlock(() => openDayModal(null), {
+        title: 'Unlock to Add Day',
+        reason: 'Enter your PIN or Password to add a new day to this trip.'
+      });
+    });
+  });
+
+  document.getElementById('addNewTripBtn')?.addEventListener('click', () => {
+    requireUnlock(() => openHeroModal('create'), {
+      title: 'Unlock to Create Trip',
+      reason: 'Enter your PIN or Password to create a new trip.'
+    });
+  });
+
+  document.getElementById('savePdfBtn')?.addEventListener('click', () => {
+    requireUnlock(() => openSavePdfFlow(), {
+      title: 'Unlock to Export PDF',
+      reason: 'Enter your PIN or Password to export the full trip PDF (includes bookings, budget & notes).'
+    });
+  });
+
+  document.getElementById('resetPlannerBtn')?.addEventListener('click', () => {
+    requireUnlock(() => confirmResetPlanner(), {
+      title: 'Unlock to Reset Trip',
+      reason: 'Enter your PIN or Password before resetting this trip.'
+    });
+  });
+
+  document.getElementById('manageCategoriesBtn')?.addEventListener('click', () => {
+    requireUnlock(() => openCustomCategoriesModal(null), {
+      title: 'Unlock Categories',
+      reason: 'Enter your PIN or Password to manage shared trip categories.'
+    });
+  });
 
   // Full 3D Spotlight Carousel Controls (Schedule Tab)
   document.getElementById('carouselPrevBtn')?.addEventListener('click', () => {
@@ -488,10 +573,11 @@ function bindGlobalEvents() {
 }
 
 /**
- * Boot Application
+ * Boot Application (Always Starts Locked on Dashboard When a PIN/Password Is Set)
  */
 bindMobileViewportGuards();
 renderStaticIcons();
+updateLockUiIndicators();
 setWeatherPanelExpanded(true);
 setDashWeatherOpen(false);
 setBookiPanelExpanded(appStore.bookiPanelExpanded);
@@ -504,7 +590,7 @@ bindGlobalEvents();
 initRichNotesEditor();
 syncBudgetFromSources({ silent: true });
 updateBackdropForDay(appStore.state.days[appStore.activeCarouselIndex] || appStore.state.days[0]);
-setActiveTab(appStore.activeTab, { preserveScroll: true });
+setActiveTab('dashboard', { preserveScroll: true, force: true });
 renderAll();
 checkAndCelebrateVacation();
 prefetchAllDaysWeather();

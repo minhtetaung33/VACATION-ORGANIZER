@@ -765,6 +765,43 @@ export function inferBudgetCategory(item) {
   return 'stop';
 }
 
+/**
+ * Return Existing Budget Expenses Matching a Given Category
+ * (Used by Edit Itinerary Stop so users can nest a stop's cost inside an existing Expense's Final Detail Breakdown & Splits)
+ */
+export function getMatchingBudgetItemsForCategory(categoryKey, budget = appStore.state?.budget) {
+  const items = Array.isArray(budget?.items) ? budget.items : [];
+  const targetCat = resolveCategoryKey(categoryKey);
+  return items.filter(
+    (it) =>
+      !it.isExcluded &&
+      it.sourceType !== 'schedule' &&
+      inferBudgetCategory(it) === targetCat
+  );
+}
+
+/**
+ * Find Where a Synced Day Schedule Stop Lives in Budget (Either Standalone Row or Nested Inside an Expense's finalEntries)
+ */
+export function findBudgetTargetForScheduleEvent(eventId, budget = appStore.state?.budget) {
+  const items = Array.isArray(budget?.items) ? budget.items : [];
+  if (!eventId) return null;
+
+  const standalone = items.find((it) => it.sourceType === 'schedule' && it.sourceId === eventId);
+  if (standalone) {
+    return { item: standalone, entry: null };
+  }
+
+  for (const item of items) {
+    const entries = Array.isArray(item.finalEntries) ? item.finalEntries : [];
+    const matchedEntry = entries.find((e) => e.sourceType === 'schedule' && e.sourceId === eventId);
+    if (matchedEntry) {
+      return { item, entry: matchedEntry };
+    }
+  }
+  return null;
+}
+
 function buildDefaultTravelersFromCounts(adults = 2, kids = 0, infants = 0) {
   const list = [];
   const palette = Object.keys(TRAVELER_COLORS);
@@ -852,9 +889,6 @@ export function syncTravelerCountsOnBudget(budget) {
  * Rebalance Adult Est. Shares:
  * Setting a custom Est. Share on one adult automatically makes the other adult(s)
  * calculate the remaining balance (Projected Total - Custom Shares).
- * - For 2 adults: setting either adult sets the other adult to Auto (null) for instant remaining balance.
- * - For 3+ adults: any adult(s) left on Auto split the remaining balance; if all other adults were locked,
- *   they switch to Auto so the remaining balance stays in sync automatically.
  */
 export function applyAdultEstShare(budget, travelerId, valueOrNull) {
   if (!budget || !Array.isArray(budget.travelers)) return;
@@ -1002,6 +1036,7 @@ export function normalizeBudgetState(rawBudget, baseBudget) {
             }
           });
 
+          const sourceType = e?.sourceType === 'schedule' ? 'schedule' : '';
           return {
             id: e?.id || uid('fe'),
             detail: String(e?.detail || '').trim() || 'Receipt',
@@ -1009,7 +1044,11 @@ export function normalizeBudgetState(rawBudget, baseBudget) {
             currency: eCur,
             assigneeIds: adultAssignees,
             forTravelerId,
-            paidById: String(e?.paidById || '').trim()
+            paidById: String(e?.paidById || '').trim(),
+            sourceType,
+            sourceId: sourceType ? String(e?.sourceId || '').trim() : '',
+            sourceDayId: sourceType ? String(e?.sourceDayId || '').trim() : '',
+            sourceBadge: sourceType ? String(e?.sourceBadge || '').trim() : ''
           };
         })
       : [];
@@ -1392,14 +1431,27 @@ export function getBudgetAnalytics(trip = appStore.state) {
 /**
  * ============================================================================
  * TWO-WAY AUTO-SYNC ENGINE: BOOKI & DAY SCHEDULE <-> BUDGET ESTIMATOR
+ * Supports both standalone rows AND nesting Schedule stops inside an existing
+ * Expense's "Final Detail Breakdown & Splits" (`finalEntries`).
  * ============================================================================
  */
+function arraysEqual(a = [], b = []) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 export function syncBudgetFromSources({ silent = false } = {}) {
   const trip = appStore.state;
   if (!trip || !trip.budget) return false;
   if (!Array.isArray(trip.budget.items)) trip.budget.items = [];
 
   const homeCur = trip.budget.homeCurrency || 'USD';
+  const travelers = Array.isArray(trip.budget.travelers) ? trip.budget.travelers : [];
+  const travelerById = new Map(travelers.map((t) => [t.id, t]));
+
   const existingByKey = new Map();
   trip.budget.items.forEach((it) => {
     if (it.sourceType && it.sourceType !== 'manual' && it.sourceId) {
@@ -1408,6 +1460,7 @@ export function syncBudgetFromSources({ silent = false } = {}) {
   });
 
   const activeSourceKeys = new Set();
+  const activeNestedTargets = new Map(); // eventId -> targetBudgetItemId
   let changed = false;
 
   const upsertSyncedRow = ({
@@ -1513,35 +1566,158 @@ export function syncBudgetFromSources({ silent = false } = {}) {
     });
   });
 
-  // 2. Sync Day Schedule Stops
+  // 2. Sync Day Schedule Stops (Either Nested Inside an Existing Expense's Final Detail Breakdown OR Standalone Row)
   (trip.days || []).forEach((day, dIdx) => {
     const dayTag = `Day ${dIdx + 1}`;
+    const dayBadge = `${dayTag} · ${day.shortDay || ''}`.replace(/ · $/, '');
+
     (day.events || []).forEach((ev) => {
-      const hasCost = (Number(ev?.estimatedCost) > 0) || (ev?.finalCost !== null && ev?.finalCost !== '' && ev?.finalCost !== undefined && Number(ev?.finalCost) >= 0);
-      if (!ev?.syncToBudget || !hasCost) return;
+      const hasFinal = ev?.finalCost !== null && ev?.finalCost !== '' && ev?.finalCost !== undefined && Number.isFinite(Number(ev?.finalCost)) && Number(ev?.finalCost) >= 0;
+      const hasEst = Number(ev?.estimatedCost) > 0;
+      if (!ev?.syncToBudget || (!hasFinal && !hasEst)) return;
 
       const shortTitle = String(ev.text || 'Itinerary Stop').trim();
       const label = shortTitle.length > 52 ? `${shortTitle.slice(0, 50).trim()}…` : shortTitle;
+      const rawCur = String(ev.costCurrency || homeCur).toUpperCase();
+      const safeCur = isValidCurrencyCode(rawCur, trip.budget) ? rawCur : homeCur;
+
+      // Sanitize traveler split fields (keep only Adult IDs in assigneeIds, Kids/Infants in forTravelerId)
+      const rawAssignees = Array.isArray(ev.assigneeIds) ? ev.assigneeIds.filter(Boolean) : [];
+      let forTravelerId = String(ev.forTravelerId || '').trim();
+      const adultAssignees = [];
+      rawAssignees.forEach((id) => {
+        const trv = travelerById.get(id);
+        if (trv && trv.group !== 'adult') {
+          if (!forTravelerId) forTravelerId = id;
+        } else {
+          adultAssignees.push(id);
+        }
+      });
+      const paidById = String(ev.paidById || '').trim();
+
+      // Check if user chose an existing Expense's "Final Detail Breakdown & Splits"
+      const requestedTargetId = String(ev.budgetTargetItemId || '').trim();
+      const targetItem = requestedTargetId
+        ? trip.budget.items.find((it) => it.id === requestedTargetId && it.sourceType !== 'schedule' && !it.isExcluded)
+        : null;
+
+      if (targetItem) {
+        if (!Array.isArray(targetItem.finalEntries)) targetItem.finalEntries = [];
+
+        // Preserve any pre-existing manual single Final amount before adding the first breakdown entry
+        if (
+          targetItem.finalEntries.length === 0 &&
+          targetItem.final !== null &&
+          targetItem.final !== '' &&
+          Number(targetItem.final) > 0
+        ) {
+          targetItem.finalEntries.push({
+            id: uid('fe'),
+            detail: 'Previous Final Entry',
+            amount: Number(targetItem.final),
+            currency: targetItem.currency || homeCur,
+            assigneeIds: [],
+            forTravelerId: '',
+            paidById: '',
+            sourceType: '',
+            sourceId: '',
+            sourceDayId: '',
+            sourceBadge: ''
+          });
+          changed = true;
+        }
+
+        const nestedAmount = hasFinal ? Number(ev.finalCost) : Math.max(0, Number(ev.estimatedCost) || 0);
+        const existingEntry = targetItem.finalEntries.find(
+          (e) => e.sourceType === 'schedule' && e.sourceId === ev.id
+        );
+
+        if (existingEntry) {
+          if (
+            existingEntry.detail !== label ||
+            existingEntry.amount !== nestedAmount ||
+            existingEntry.currency !== safeCur ||
+            !arraysEqual(existingEntry.assigneeIds || [], adultAssignees) ||
+            (existingEntry.forTravelerId || '') !== forTravelerId ||
+            (existingEntry.paidById || '') !== paidById ||
+            (existingEntry.sourceDayId || '') !== day.id ||
+            (existingEntry.sourceBadge || '') !== dayBadge
+          ) {
+            existingEntry.detail = label;
+            existingEntry.amount = nestedAmount;
+            existingEntry.currency = safeCur;
+            existingEntry.assigneeIds = [...adultAssignees];
+            existingEntry.forTravelerId = forTravelerId;
+            existingEntry.paidById = paidById;
+            existingEntry.sourceDayId = day.id;
+            existingEntry.sourceBadge = dayBadge;
+            changed = true;
+          }
+        } else {
+          targetItem.finalEntries.push({
+            id: uid('fe'),
+            detail: label,
+            amount: nestedAmount,
+            currency: safeCur,
+            assigneeIds: [...adultAssignees],
+            forTravelerId,
+            paidById,
+            sourceType: 'schedule',
+            sourceId: ev.id,
+            sourceDayId: day.id,
+            sourceBadge: dayBadge
+          });
+          changed = true;
+        }
+
+        const recalculatedFinal = getItemFinalCost(targetItem, trip.budget);
+        if (targetItem.final !== recalculatedFinal) {
+          targetItem.final = recalculatedFinal;
+          changed = true;
+        }
+
+        activeNestedTargets.set(ev.id, targetItem.id);
+        return;
+      }
+
+      // If target expense was deleted, reset target pointer and fall back to standalone row
+      if (requestedTargetId && !targetItem) {
+        ev.budgetTargetItemId = '';
+      }
 
       upsertSyncedRow({
         sourceType: 'schedule',
         sourceId: ev.id,
         sourceDayId: day.id,
-        sourceBadge: `${dayTag} · ${day.shortDay || ''}`.replace(/ · $/, ''),
+        sourceBadge: dayBadge,
         category: ev.category || 'stop',
         label,
-        currency: ev.costCurrency || homeCur,
+        currency: safeCur,
         estimated: Number(ev.estimatedCost) || 0,
         finalCost: ev.finalCost,
         note: [ev.time, ev.location].filter(Boolean).join(' · '),
-        assigneeIds: Array.isArray(ev.assigneeIds) ? ev.assigneeIds : [],
-        paidById: ev.paidById || '',
+        assigneeIds: adultAssignees,
+        paidById,
         isExcluded: false
       });
     });
   });
 
-  // 3. Remove orphaned synced items
+  // 3. Remove orphaned nested schedule entries from any Expense's finalEntries
+  trip.budget.items.forEach((item) => {
+    if (!Array.isArray(item.finalEntries) || item.finalEntries.length === 0) return;
+    const before = item.finalEntries.length;
+    item.finalEntries = item.finalEntries.filter((entry) => {
+      if (entry.sourceType !== 'schedule' || !entry.sourceId) return true;
+      return activeNestedTargets.get(entry.sourceId) === item.id;
+    });
+    if (item.finalEntries.length !== before) {
+      item.final = item.finalEntries.length > 0 ? getItemFinalCost(item, trip.budget) : null;
+      changed = true;
+    }
+  });
+
+  // 4. Remove orphaned standalone synced items
   const beforeLen = trip.budget.items.length;
   trip.budget.items = trip.budget.items.filter((it) => {
     if (!it.sourceType || it.sourceType === 'manual') return true;
@@ -1553,6 +1729,24 @@ export function syncBudgetFromSources({ silent = false } = {}) {
     plannerHooks.renderBudget();
   }
   return changed;
+}
+
+/**
+ * Unlink a Day Schedule Stop When Its Synced Entry Is Deleted From an Expense's Final Detail Breakdown
+ */
+export function unlinkScheduleNestedEntry(sourceId) {
+  if (!sourceId) return false;
+  const days = appStore.state?.days || [];
+  for (const day of days) {
+    const ev = (day.events || []).find((e) => e.id === sourceId);
+    if (ev) {
+      ev.syncToBudget = false;
+      ev.budgetTargetItemId = '';
+      plannerHooks.renderItinerary();
+      return true;
+    }
+  }
+  return false;
 }
 
 export function syncBudgetRowBackToSource(row) {

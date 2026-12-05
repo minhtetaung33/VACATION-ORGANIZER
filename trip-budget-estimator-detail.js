@@ -30,6 +30,7 @@ import {
   refreshExchangeRates,
   detectSuggestedTripCurrencies,
   inferBudgetCategory,
+  findBudgetTargetForScheduleEvent,
   getTravelerCounts,
   syncTravelerCountsOnBudget,
   applyAdultEstShare,
@@ -37,6 +38,7 @@ import {
   getItemFinalCost,
   getItemHomeTotals,
   getBudgetAnalytics,
+  unlinkScheduleNestedEntry,
   syncBudgetRowBackToSource
 } from './trip-budget-estimator.js';
 
@@ -60,25 +62,43 @@ function formatInputNumber(amount, currencyCode, budget) {
 }
 
 /**
- * Two-Way Jump: Scroll & Pulse a Specific Budget Row from Booki or Day Schedule
+ * Two-Way Jump: Scroll & Pulse a Specific Budget Row OR Nested Schedule Breakdown Entry
  */
 export function scrollToBudgetRow(sourceType, sourceId) {
-  const items = appStore.state?.budget?.items || [];
-  const target = items.find((i) => i.sourceType === sourceType && i.sourceId === sourceId);
-  if (!target) return;
+  const budget = appStore.state?.budget;
+  const items = budget?.items || [];
+
+  let targetItem = null;
+  let targetEntry = null;
+
+  if (sourceType === 'schedule') {
+    const match = findBudgetTargetForScheduleEvent(sourceId, budget);
+    if (match) {
+      targetItem = match.item;
+      targetEntry = match.entry;
+    }
+  } else {
+    targetItem = items.find((i) => i.sourceType === sourceType && i.sourceId === sourceId) || null;
+  }
+
+  if (!targetItem) return;
 
   if (appStore.activeTab !== 'budget') {
     plannerHooks.setActiveTab('budget', { preserveScroll: true });
   }
 
+  const highlightId = targetEntry ? targetEntry.id : targetItem.id;
   appStore.budgetActiveTab = 'expenses';
   appStore.budgetSourceFilter = 'all';
-  appStore.expandedBudgetIds.add(target.id);
-  appStore.justHighlightedBudgetId = target.id;
+  appStore.expandedBudgetIds.add(targetItem.id);
+  appStore.justHighlightedBudgetId = highlightId;
   renderBudget();
 
   requestAnimationFrame(() => {
-    const el = document.querySelector(`[data-budget-row-id="${target.id}"]`);
+    const el = targetEntry
+      ? document.querySelector(`[data-budget-entry-id="${targetEntry.id}"]`) || document.querySelector(`[data-budget-row-id="${targetItem.id}"]`)
+      : document.querySelector(`[data-budget-row-id="${targetItem.id}"]`);
+
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       el.classList.remove('sync-jump-pulse');
@@ -86,7 +106,7 @@ export function scrollToBudgetRow(sourceType, sourceId) {
       el.classList.add('sync-jump-pulse');
     }
     setTimeout(() => {
-      if (appStore.justHighlightedBudgetId === target.id) {
+      if (appStore.justHighlightedBudgetId === highlightId) {
         appStore.justHighlightedBudgetId = null;
       }
     }, 1500);
@@ -570,7 +590,7 @@ function renderBudgetTabChrome(analytics) {
 }
 
 /**
- * TAB 1: EXPENSES (Separate Split [All Adults / Individual Adult] + For [Any Traveler e.g. Mylah])
+ * TAB 1: EXPENSES (Separate Split [All Adults / Individual Adult] + For [Any Traveler e.g. Mylah] + Nested Schedule Stops)
  */
 function renderExpensesTab(analytics) {
   const state = appStore.state;
@@ -587,9 +607,12 @@ function renderExpensesTab(analytics) {
   const rContainer = document.getElementById('budgetRowsContainer');
   if (!rContainer) return;
 
+  const hasNestedSchedule = (it) =>
+    Array.isArray(it?.finalEntries) && it.finalEntries.some((e) => e.sourceType === 'schedule');
+
   const manualCount = budget.items.filter((i) => !i.sourceType || i.sourceType === 'manual').length;
   const bookiCount = budget.items.filter((i) => i.sourceType === 'booki').length;
-  const scheduleCount = budget.items.filter((i) => i.sourceType === 'schedule').length;
+  const scheduleCount = budget.items.filter((i) => i.sourceType === 'schedule' || hasNestedSchedule(i)).length;
 
   if (filterBar) {
     const activeFilter = appStore.budgetSourceFilter || 'all';
@@ -627,6 +650,7 @@ function renderExpensesTab(analytics) {
   const visibleItems = budget.items.filter((item) => {
     if (activeFilter === 'all') return true;
     const src = item.sourceType || 'manual';
+    if (activeFilter === 'schedule') return src === 'schedule' || hasNestedSchedule(item);
     return src === activeFilter;
   });
 
@@ -637,7 +661,7 @@ function renderExpensesTab(analytics) {
           ${activeFilter === 'booki'
             ? 'No Booki bookings synced yet. Open any booking in Booki and enable "Sync to Budget" with a cost.'
             : activeFilter === 'schedule'
-              ? 'No Day Schedule stops synced yet. Add a cost to any itinerary stop and enable "Sync to Budget".'
+              ? 'No Day Schedule stops synced yet. Add a cost to any itinerary stop and enable "Sync Stop Cost to Budget".'
               : 'No expenses yet. Click "+ Add Cost" above to start tracking your budget.'}
         </p>
         ${activeFilter !== 'all' ? `
@@ -662,6 +686,7 @@ function renderExpensesTab(analytics) {
     const catKey = inferBudgetCategory(item);
     const catMeta = getCategoryMeta(catKey);
     const entries = Array.isArray(item.finalEntries) ? item.finalEntries : [];
+    const nestedSchedCount = entries.filter((e) => e.sourceType === 'schedule').length;
     const itemCur = item.currency || homeCur;
     const isForeign = itemCur !== homeCur;
     const estVal = Number(item.estimated) || 0;
@@ -700,7 +725,17 @@ function renderExpensesTab(analytics) {
         <span>${ICONS.syncLink}</span>
         <span>${esc(item.sourceBadge || (item.sourceType === 'booki' ? 'Booki' : 'Schedule'))}</span>
       </button>
-    ` : '';
+    ` : (nestedSchedCount > 0 ? `
+      <button
+        type="button"
+        data-toggle-breakdown="${esc(item.id)}"
+        title="Includes ${nestedSchedCount} synced Day Schedule stop${nestedSchedCount === 1 ? '' : 's'} in Final Details"
+        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 hover:bg-sky-500/28 border border-sky-400/35 text-sky-200 transition-all cursor-pointer shrink-0"
+      >
+        <span>${ICONS.syncLink}</span>
+        <span>${nestedSchedCount} Stop${nestedSchedCount === 1 ? '' : 's'} Synced</span>
+      </button>
+    ` : '');
 
     const currencySelectOptions = orderedCurrencyList
       .map((c) => `<option value="${esc(c.code)}" class="bg-slate-900" ${c.code === itemCur ? 'selected' : ''}>${esc(c.code)} (${esc(c.symbol.trim())})</option>`)
@@ -863,12 +898,34 @@ function renderExpensesTab(analytics) {
                   const assignees = (entry.assigneeIds || []).map((id) => travelerById.get(id)).filter(Boolean);
                   const forTrv = entry.forTravelerId ? travelerById.get(entry.forTravelerId) : null;
                   const payer = entry.paidById ? travelerById.get(entry.paidById) : null;
+                  const isSchedSynced = entry.sourceType === 'schedule' && Boolean(entry.sourceId);
 
                   return `
-                    <div class="group/sub flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl bg-white/[0.045] hover:bg-white/[0.08] border border-white/10 px-3 py-2 animate-rowEnter" style="animation-delay: ${idx * 30}ms;">
+                    <div
+                      data-budget-entry-id="${esc(entry.id)}"
+                      class="group/sub flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl border px-3 py-2 animate-rowEnter ${
+                        isSchedSynced
+                          ? 'bg-sky-500/[0.07] hover:bg-sky-500/[0.12] border-sky-400/25'
+                          : 'bg-white/[0.045] hover:bg-white/[0.08] border-white/10'
+                      }"
+                      style="animation-delay: ${idx * 30}ms;"
+                    >
                       <div class="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
                         <span class="w-1.5 h-1.5 rounded-full bg-gradient-to-r from-orange-400 to-sky-400 shrink-0"></span>
                         <span class="text-xs font-medium text-white/95 break-words">${esc(entry.detail)}</span>
+                        ${isSchedSynced ? `
+                          <button
+                            type="button"
+                            data-jump-source-type="schedule"
+                            data-jump-source-id="${esc(entry.sourceId)}"
+                            data-jump-source-day="${esc(entry.sourceDayId || '')}"
+                            title="Synced from Day Schedule · Click to jump to itinerary stop"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/18 hover:bg-sky-500/32 border border-sky-400/40 text-[10px] font-bold text-sky-200 transition-all cursor-pointer shrink-0"
+                          >
+                            <span>${ICONS.syncLink}</span>
+                            <span>${esc(entry.sourceBadge || 'Schedule')}</span>
+                          </button>
+                        ` : ''}
                         ${assignees.length > 0
                           ? assignees.map((t) => {
                               const tc = TRAVELER_COLORS[t.color] || TRAVELER_COLORS.sky;
@@ -894,7 +951,13 @@ function renderExpensesTab(analytics) {
                           <span class="text-xs font-bold text-sky-200">${esc(formatMoney(entry.amount, eCur))}</span>
                           ${eCur !== homeCur ? `<span class="block text-[9px] text-white/45">≈ ${esc(formatMoney(eHome, homeCur))}</span>` : ''}
                         </div>
-                        <button type="button" data-del-entry-item="${esc(item.id)}" data-del-entry-id="${esc(entry.id)}" title="Remove detail" class="p-1 rounded-lg text-white/40 hover:text-rose-300 hover:bg-rose-500/20 transition-colors cursor-pointer">${ICONS.close}</button>
+                        <button
+                          type="button"
+                          data-del-entry-item="${esc(item.id)}"
+                          data-del-entry-id="${esc(entry.id)}"
+                          title="${isSchedSynced ? 'Unlink & remove synced stop cost' : 'Remove detail'}"
+                          class="p-1 rounded-lg text-white/40 hover:text-rose-300 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                        >${ICONS.close}</button>
                       </div>
                     </div>
                   `;
@@ -948,7 +1011,7 @@ function renderExpensesTab(analytics) {
     `;
   }).join('');
 
-  // Bind Expense Row Listeners
+  // Bind Expense Row & Nested Entry Listeners
   rContainer.querySelectorAll('[data-jump-source-id]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1071,7 +1134,11 @@ function renderExpensesTab(analytics) {
           currency: row.currency || homeCur,
           assigneeIds: [],
           forTravelerId: '',
-          paidById: ''
+          paidById: '',
+          sourceType: '',
+          sourceId: '',
+          sourceDayId: '',
+          sourceBadge: ''
         });
       }
 
@@ -1082,7 +1149,11 @@ function renderExpensesTab(analytics) {
         currency: entryCur,
         assigneeIds: pickedAssigneeId ? [pickedAssigneeId] : [],
         forTravelerId,
-        paidById
+        paidById,
+        sourceType: '',
+        sourceId: '',
+        sourceDayId: '',
+        sourceBadge: ''
       });
       row.final = getItemFinalCost(row, budget);
       syncBudgetRowBackToSource(row);
@@ -1098,13 +1169,20 @@ function renderExpensesTab(analytics) {
     btn.addEventListener('click', () => {
       const row = budget.items.find((i) => i.id === btn.dataset.delEntryItem);
       if (!row || !Array.isArray(row.finalEntries)) return;
+      const removedEntry = row.finalEntries.find((e) => e.id === btn.dataset.delEntryId);
       row.finalEntries = row.finalEntries.filter((e) => e.id !== btn.dataset.delEntryId);
       row.final = row.finalEntries.length > 0 ? getItemFinalCost(row, budget) : null;
       syncBudgetRowBackToSource(row);
+
+      let wasScheduleSynced = false;
+      if (removedEntry?.sourceType === 'schedule' && removedEntry?.sourceId) {
+        wasScheduleSynced = unlinkScheduleNestedEntry(removedEntry.sourceId);
+      }
+
       renderBudget();
       updateBudgetTotals(true);
       scheduleCloudSave();
-      showToast('Final detail removed');
+      showToast(wasScheduleSynced ? 'Synced stop cost unlinked & removed' : 'Final detail removed');
     });
   });
 
@@ -1116,11 +1194,15 @@ function renderExpensesTab(analytics) {
     btn.addEventListener('click', () => {
       const item = budget.items.find((i) => i.id === btn.dataset.delBudget);
       if (!item) return;
+      const nestedStops = (item.finalEntries || []).filter((e) => e.sourceType === 'schedule' && e.sourceId);
       openConfirmDeleteModal({
         title: 'Delete Budget Expense',
         itemName: `${item.label} (${formatMoney(item.estimated, item.currency || homeCur)} est.)`,
-        detail: 'Do you want to remove this expense from your budget estimator?',
+        detail: nestedStops.length > 0
+          ? `This will remove this expense and unlink ${nestedStops.length} synced Day Schedule stop${nestedStops.length === 1 ? '' : 's'} from Budget.`
+          : 'Do you want to remove this expense from your budget estimator?',
         onConfirm: () => {
+          nestedStops.forEach((e) => unlinkScheduleNestedEntry(e.sourceId));
           budget.items = budget.items.filter((i) => i.id !== item.id);
           appStore.expandedBudgetIds.delete(item.id);
           renderBudget();

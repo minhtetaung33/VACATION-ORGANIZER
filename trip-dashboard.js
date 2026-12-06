@@ -65,8 +65,45 @@ const dashState = {
   activeHeroImgSlot: 'A',
   currentHeroSrc: '',
   eventsBound: false,
-  weatherSectionOpen: false // Always starts hidden; opens at the top when user clicks "7-Day"
+  weatherSectionOpen: false, // Always starts hidden; opens at the top when user clicks "7-Day"
+  mobileSearchOpen: false    // Mobile-only icon toggle state for the floating search bar
 };
+
+/**
+ * Mobile-Only Search Drawer Toggle & Global Search Close Helper
+ */
+function setMobileSearchOpen(open, { focus = false } = {}) {
+  dashState.mobileSearchOpen = Boolean(open);
+  const box = document.getElementById('globalSearchBox');
+  const toggleBtn = document.getElementById('globalSearchToggleBtn');
+  const input = document.getElementById('globalSearchInput');
+  const resultsBox = document.getElementById('globalSearchResults');
+
+  if (box) {
+    box.classList.toggle('is-mobile-open', dashState.mobileSearchOpen);
+  }
+
+  if (toggleBtn) {
+    toggleBtn.classList.toggle('is-active', dashState.mobileSearchOpen);
+    toggleBtn.setAttribute('aria-expanded', String(dashState.mobileSearchOpen));
+  }
+
+  if (dashState.mobileSearchOpen && focus && input) {
+    requestAnimationFrame(() => {
+      input.focus();
+      if (input.value.trim()) {
+        runGlobalSearch(input.value);
+      }
+    });
+  } else if (!dashState.mobileSearchOpen) {
+    resultsBox?.classList.add('hidden');
+  }
+}
+
+export function closeGlobalSearch() {
+  setMobileSearchOpen(false);
+  document.getElementById('globalSearchResults')?.classList.add('hidden');
+}
 
 /**
  * Show or Hide the Top 7-Day Forecast Drawer on Dashboard
@@ -494,6 +531,7 @@ function syncHeroForActiveDay(day) {
         dashState.slides = fullSlides;
         if (dashState.slideIndex >= fullSlides.length) dashState.slideIndex = 0;
         renderHeroThumbnailStack();
+        requestAnimationFrame(() => refreshHeroLiveTickers({ force: true }));
         if (prevLen <= 1 && fullSlides.length > 1 && dashState.autoPlay) {
           startHeroSlideshowIfNeeded();
         }
@@ -1267,7 +1305,7 @@ function runGlobalSearch(rawQuery) {
   resultsBox.querySelectorAll('[data-search-hit]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const hit = shown[Number(btn.dataset.searchHit)];
-      resultsBox.classList.add('hidden');
+      closeGlobalSearch();
       if (hit?.onSelect) hit.onSelect();
     });
   });
@@ -1275,6 +1313,9 @@ function runGlobalSearch(rawQuery) {
   document.getElementById('searchUnlockMoreBtn')?.addEventListener('click', () => {
     resultsBox.classList.add('hidden');
     plannerHooks.requireUnlock(() => {
+      if (window.innerWidth < 640) {
+        setMobileSearchOpen(true);
+      }
       runGlobalSearch(rawQuery);
     }, {
       title: 'Unlock Full Search',
@@ -1388,10 +1429,16 @@ function bindDashboardControlsOnce() {
     });
   });
 
-  // Global Search Wiring
+  // Global Search Wiring (Mobile Icon Toggle + Live Search Input)
+  const searchToggleBtn = document.getElementById('globalSearchToggleBtn');
   const searchInput = document.getElementById('globalSearchInput');
   const searchClear = document.getElementById('globalSearchClear');
-  const resultsBox = document.getElementById('globalSearchResults');
+
+  searchToggleBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const nextOpen = !dashState.mobileSearchOpen;
+    setMobileSearchOpen(nextOpen, { focus: nextOpen });
+  });
 
   searchInput?.addEventListener('input', (e) => runGlobalSearch(e.target.value));
   searchInput?.addEventListener('focus', (e) => {
@@ -1407,7 +1454,7 @@ function bindDashboardControlsOnce() {
 
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#globalSearchWrap')) {
-      resultsBox?.classList.add('hidden');
+      closeGlobalSearch();
     }
   });
 }
@@ -1432,6 +1479,9 @@ export function renderDashboard() {
 }
 
 export function refreshMiniSpotlightLayout() {
+  if (window.innerWidth >= 640 && dashState.mobileSearchOpen) {
+    setMobileSearchOpen(false);
+  }
   renderDashMiniSpotlight();
   refreshHeroLiveTickers();
 }

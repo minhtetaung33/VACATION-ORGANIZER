@@ -23,7 +23,8 @@ import {
   updateDashboardClock,
   refreshMiniSpotlightLayout,
   refreshHeroLiveTickers,
-  setDashWeatherOpen
+  setDashWeatherOpen,
+  closeGlobalSearch
 } from './trip-dashboard.js';
 
 import {
@@ -174,8 +175,8 @@ export function setActiveTab(tabKey, { preserveScroll = false, force = false } =
     btn.setAttribute('aria-selected', String(isActive));
   });
 
-  // 3. Close Global Search Dropdown & Collapse Top 7-Day Forecast When Leaving Dashboard
-  document.getElementById('globalSearchResults')?.classList.add('hidden');
+  // 3. Close Global Search Drawer/Popover & Collapse Top 7-Day Forecast When Leaving Dashboard
+  closeGlobalSearch();
   if (nextTab !== 'dashboard') {
     setDashWeatherOpen(false);
   }
@@ -485,7 +486,7 @@ function bindGlobalEvents() {
     const modalOpen = !document.getElementById('modalOverlay').classList.contains('hidden');
     if (e.key === 'Escape') {
       if (modalOpen) return closeModal();
-      document.getElementById('globalSearchResults')?.classList.add('hidden');
+      closeGlobalSearch();
       setDashWeatherOpen(false);
       return;
     }

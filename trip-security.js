@@ -98,6 +98,7 @@ function generateSalt() {
 }
 
 async function hashSecretWithSalt(secret, salt) {
+  // Preserve v1 prefix so previously saved PINs/Passwords stay 100% compatible after rebrand
   const payload = `nestify-lock-v1::${String(salt || '')}::${String(secret || '')}`;
   try {
     if (window.crypto?.subtle && typeof TextEncoder !== 'undefined') {
@@ -158,7 +159,7 @@ export function updateLockUiIndicators() {
     btn.classList.toggle('is-locked', locked);
     btn.classList.toggle('is-unlocked', enabled && !locked);
     btn.title = locked
-      ? 'Locked · Click to unlock Nestify tabs'
+      ? 'Locked · Click to unlock NestVaca tabs'
       : enabled
         ? 'Unlocked for this session · Click to Lock Now or manage PIN/Password'
         : 'Set optional PIN or Password lock';
@@ -204,7 +205,7 @@ export function lockAppNow({ silent = false } = {}) {
     plannerHooks.setActiveTab('dashboard', { force: true });
   }
   if (!silent) {
-    showToast('Nestify locked · Dashboard-only view active');
+    showToast('NestVaca locked · Dashboard-only view active');
   }
 }
 
@@ -218,7 +219,7 @@ export function requireUnlock(onUnlocked, options = {}) {
   }
 
   openUnlockModal({
-    title: options.title || 'Unlock Nestify',
+    title: options.title || 'Unlock NestVaca',
     reason: options.reason || 'Enter your PIN or Password to access Schedule, Mapify, Booki, Budget & Checklist.',
     onUnlocked
   });
@@ -231,7 +232,7 @@ export function requireUnlock(onUnlocked, options = {}) {
  * ============================================================================
  */
 export function openUnlockModal({
-  title = 'Unlock Nestify',
+  title = 'Unlock NestVaca',
   reason = 'Enter your passcode to continue.',
   onUnlocked = null
 } = {}) {
@@ -335,7 +336,7 @@ export function openUnlockModal({
       appStore.isAppUnlocked = true;
       updateLockUiIndicators();
       closeModal();
-      showToast('Nestify unlocked for this session');
+      showToast('NestVaca unlocked for this session');
       if (typeof onUnlocked === 'function') {
         onUnlocked();
       }
@@ -375,7 +376,7 @@ export function openSecuritySettingsModal() {
   // If lock is active & currently locked, unlock first then open settings
   if (enabled && isAppCurrentlyLocked()) {
     openUnlockModal({
-      title: 'Unlock Nestify',
+      title: 'Unlock NestVaca',
       reason: 'Enter your PIN or Password to unlock all tabs or manage your lock settings.',
       onUnlocked: () => {
         // Unlocked! User is now free to browse or click the lock icon again to manage
@@ -393,7 +394,7 @@ export function openSecuritySettingsModal() {
   // CASE B: Lock Is Enabled & Currently Unlocked -> Manage Lock Options
   const isPin = appStore.appLock?.mode === 'pin';
   openModal({
-    title: 'Nestify Lock Settings',
+    title: 'NestVaca Lock Settings',
     bodyHtml: `
       <div class="space-y-4">
         <div class="rounded-2xl bg-emerald-500/12 border border-emerald-400/35 p-4 flex items-center gap-3">
@@ -637,7 +638,7 @@ function openCreateOrChangeLockModal({ isChanging = false } = {}) {
       if (isTabProtected(appStore.activeTab)) {
         plannerHooks.setActiveTab('dashboard', { force: true });
       }
-      showToast(`${mode === 'pin' ? 'PIN' : 'Password'} saved & Nestify locked`);
+      showToast(`${mode === 'pin' ? 'PIN' : 'Password'} saved & NestVaca locked`);
     } else {
       showToast(`${mode === 'pin' ? 'PIN' : 'Password'} enabled (locks automatically on refresh)`);
     }

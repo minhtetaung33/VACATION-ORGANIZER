@@ -3,7 +3,9 @@ import {
   appStore,
   plannerHooks,
   esc,
-  getCategoryMeta
+  getCategoryMeta,
+  normalizeTripStage,
+  renderTripStageBadgeHtml
 } from './trip-planner.js';
 
 import {
@@ -95,6 +97,86 @@ export function setDashWeatherOpen(open, { scrollIntoView = false } = {}) {
     toggleBtn.className = dashState.weatherSectionOpen
       ? 'px-2.5 py-0.5 rounded-full bg-sky-500/32 hover:bg-sky-500/45 border border-sky-300/60 text-[10px] font-bold text-white shadow-sm transition-all cursor-pointer shrink-0'
       : 'px-2.5 py-0.5 rounded-full bg-white/12 hover:bg-sky-500/30 border border-white/18 text-[10px] font-bold text-sky-200 transition-all cursor-pointer shrink-0';
+  }
+}
+
+/**
+ * ============================================================================
+ * 0. LIVE MOVING HERO TEXT TICKER & ANIMATED TRIP STAGE BADGE (Mobile + Desktop)
+ * ============================================================================
+ */
+function syncHeroLiveTicker(viewportId, trackId, rawText, { pxPerSec = 44, minSec = 9, force = false } = {}) {
+  const viewport = document.getElementById(viewportId);
+  const track = document.getElementById(trackId);
+  if (!viewport || !track) return;
+
+  const text = String(rawText || '').trim();
+  const vw = Math.round(viewport.clientWidth || 0);
+
+  if (vw <= 0) {
+    track.textContent = text;
+    track.dataset.tickerDirty = '1';
+    return;
+  }
+
+  const unchanged =
+    !force &&
+    track.dataset.tickerDirty !== '1' &&
+    track.dataset.tickerText === text &&
+    Number(track.dataset.tickerWidth) === vw;
+
+  if (unchanged) return;
+
+  viewport.classList.remove('is-scrolling', 'is-paused');
+  track.style.removeProperty('--ticker-duration');
+  track.textContent = text;
+
+  const singleWidth = Math.ceil(track.getBoundingClientRect().width || track.scrollWidth || 0);
+
+  if (text && singleWidth > vw + 2) {
+    const unitHtml = `<span class="hero-ticker-item">${esc(text)}<span class="hero-ticker-sep" aria-hidden="true">✦</span></span>`;
+    const dupHtml = `<span class="hero-ticker-item" aria-hidden="true">${esc(text)}<span class="hero-ticker-sep">✦</span></span>`;
+    track.innerHTML = unitHtml + dupHtml;
+
+    const halfWidth = (track.scrollWidth || singleWidth * 2) / 2;
+    const durationSec = Math.max(minSec, Math.min(48, halfWidth / pxPerSec));
+    track.style.setProperty('--ticker-duration', `${durationSec.toFixed(2)}s`);
+    viewport.classList.add('is-scrolling');
+  }
+
+  track.dataset.tickerText = text;
+  track.dataset.tickerWidth = String(vw);
+  track.dataset.tickerDirty = '0';
+}
+
+export function refreshHeroLiveTickers({ force = false } = {}) {
+  const meta = appStore.state?.meta;
+  if (!meta) return;
+
+  syncHeroLiveTicker('heroTitleViewport', 'heroTitle', meta.title || '', {
+    pxPerSec: 40,
+    minSec: 10,
+    force
+  });
+  syncHeroLiveTicker('heroSubtitleViewport', 'heroSubtitle', meta.subtitle || '', {
+    pxPerSec: 46,
+    minSec: 12,
+    force
+  });
+}
+
+function renderDashHeroStageBadge() {
+  const wrap = document.getElementById('dashHeroStageBadge');
+  if (!wrap || !appStore.state) return;
+
+  const stageKey = normalizeTripStage(appStore.state.stage);
+  if (wrap.dataset.stage !== stageKey) {
+    wrap.dataset.stage = stageKey;
+    wrap.innerHTML = renderTripStageBadgeHtml(stageKey, {
+      size: 'sm',
+      extraClass: 'cursor-pointer hover:brightness-110'
+    });
+    wrap.title = 'Trip stage · Click to view or change stage in My Trips';
   }
 }
 
@@ -390,6 +472,9 @@ function syncHeroForActiveDay(day) {
       ? `${day.shortDay || 'DAY 1'}${day.shortDate ? ` · ${day.shortDate}` : ''}`
       : 'Trip';
   }
+
+  renderDashHeroStageBadge();
+  refreshHeroLiveTickers();
 
   if (!day) return;
 
@@ -1210,6 +1295,20 @@ function bindDashboardControlsOnce() {
   // Ensure Top 7-Day Forecast Drawer Starts Hidden
   setDashWeatherOpen(false);
 
+  // Tap-to-Pause / Resume on Mobile & Desktop for Moving Hero Text Tickers
+  ['heroTitleViewport', 'heroSubtitleViewport'].forEach((id) => {
+    const vp = document.getElementById(id);
+    vp?.addEventListener('click', () => {
+      if (!vp.classList.contains('is-scrolling')) return;
+      vp.classList.toggle('is-paused');
+    });
+  });
+
+  // Clicking the Live Trip Stage Badge on Hero Opens My Trips Switcher
+  document.getElementById('dashHeroStageBadge')?.addEventListener('click', () => {
+    document.getElementById('switchTripsBtn')?.click();
+  });
+
   // Hero Slideshow Controls
   document.getElementById('dashSlidePrev')?.addEventListener('click', () => {
     if (dashState.slides.length <= 1) return;
@@ -1334,4 +1433,5 @@ export function renderDashboard() {
 
 export function refreshMiniSpotlightLayout() {
   renderDashMiniSpotlight();
+  refreshHeroLiveTickers();
 }

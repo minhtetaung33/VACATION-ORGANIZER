@@ -22,6 +22,7 @@ import {
   renderDashboard,
   updateDashboardClock,
   refreshMiniSpotlightLayout,
+  refreshHeroLiveTickers,
   setDashWeatherOpen
 } from './trip-dashboard.js';
 
@@ -152,7 +153,7 @@ export function setActiveTab(tabKey, { preserveScroll = false, force = false } =
       () => setActiveTab(nextTab, { preserveScroll, force: true }),
       {
         title: `Unlock ${label}`,
-        reason: `Enter your PIN or Password to open ${label} and access your protected Nestify tabs.`
+        reason: `Enter your PIN or Password to open ${label} and access your protected NestVaca tabs.`
       }
     );
     return;
@@ -182,7 +183,10 @@ export function setActiveTab(tabKey, { preserveScroll = false, force = false } =
   // 4. Tab-Specific Post-Switch Layout Refresh
   if (nextTab === 'dashboard') {
     renderDashboard();
-    requestAnimationFrame(() => refreshMiniSpotlightLayout());
+    requestAnimationFrame(() => {
+      refreshMiniSpotlightLayout();
+      refreshHeroLiveTickers({ force: true });
+    });
   } else if (nextTab === 'schedule') {
     requestAnimationFrame(() => renderCarousel());
   } else if (nextTab === 'mapify') {
@@ -542,13 +546,14 @@ function bindGlobalEvents() {
     { passive: true }
   );
 
-  // Recompute 3D Carousels & Mapify Viewport on Resize / Phone Rotation
+  // Recompute 3D Carousels, Live Hero Tickers & Mapify Viewport on Resize / Phone Rotation
   let resizeTimer = null;
   const handleViewportChange = () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       renderCarousel();
       refreshMiniSpotlightLayout();
+      refreshHeroLiveTickers({ force: true });
       if (appStore.activeTab === 'mapify') {
         invalidateMapifySize();
       }
@@ -592,6 +597,8 @@ syncBudgetFromSources({ silent: true });
 updateBackdropForDay(appStore.state.days[appStore.activeCarouselIndex] || appStore.state.days[0]);
 setActiveTab('dashboard', { preserveScroll: true, force: true });
 renderAll();
+requestAnimationFrame(() => refreshHeroLiveTickers({ force: true }));
+document.fonts?.ready?.then(() => refreshHeroLiveTickers({ force: true }));
 checkAndCelebrateVacation();
 prefetchAllDaysWeather();
 refreshExchangeRates();

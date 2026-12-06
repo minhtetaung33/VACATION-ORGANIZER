@@ -146,6 +146,119 @@ export const ICONS = {
 
 /**
  * ============================================================================
+ * TRIP LIFECYCLE STAGES (8 Animated Stages for My Trips & Dashboard Hero)
+ * ============================================================================
+ */
+export const TRIP_STAGE_ORDER = [
+  'active',
+  'planning',
+  'upcoming',
+  'booked',
+  'on_hold',
+  'completed',
+  'cancelled',
+  'wishlist'
+];
+
+export const TRIP_STAGE_META = {
+  active: {
+    key: 'active',
+    label: 'Active',
+    desc: 'Live trip in progress',
+    badgeClass: 'trip-stage--active',
+    useDot: true,
+    iconSvg: ''
+  },
+  planning: {
+    key: 'planning',
+    label: 'Planning',
+    desc: 'Building itinerary & stops',
+    badgeClass: 'trip-stage--planning',
+    useDot: false,
+    iconSvg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3"><path d="m12 3-1.6 4.6L5.8 9.2l4.6 1.6L12 15.4l1.6-4.6 4.6-1.6-4.6-1.6L12 3Z"/></svg>`
+  },
+  upcoming: {
+    key: 'upcoming',
+    label: 'Upcoming',
+    desc: 'Countdown to takeoff',
+    badgeClass: 'trip-stage--upcoming',
+    useDot: false,
+    iconSvg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>`
+  },
+  booked: {
+    key: 'booked',
+    label: 'Booked',
+    desc: 'Stays & tickets confirmed',
+    badgeClass: 'trip-stage--booked',
+    useDot: false,
+    iconSvg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`
+  },
+  on_hold: {
+    key: 'on_hold',
+    label: 'On Hold',
+    desc: 'Paused for now',
+    badgeClass: 'trip-stage--on_hold',
+    useDot: false,
+    iconSvg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>`
+  },
+  completed: {
+    key: 'completed',
+    label: 'Completed',
+    desc: 'Finished & memories saved',
+    badgeClass: 'trip-stage--completed',
+    useDot: false,
+    iconSvg: `<svg viewBox="0 0 24 24" fill="currentColor" class="w-3 h-3"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
+  },
+  cancelled: {
+    key: 'cancelled',
+    label: 'Cancelled',
+    desc: 'Trip called off',
+    badgeClass: 'trip-stage--cancelled',
+    useDot: false,
+    iconSvg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3"><circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`
+  },
+  wishlist: {
+    key: 'wishlist',
+    label: 'Wishlist',
+    desc: 'Dream destination idea',
+    badgeClass: 'trip-stage--wishlist',
+    useDot: false,
+    iconSvg: `<svg viewBox="0 0 24 24" fill="currentColor" class="w-3 h-3"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`
+  }
+};
+
+export function normalizeTripStage(rawStage) {
+  const key = String(rawStage || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (TRIP_STAGE_META[key]) return key;
+  if (key === 'complete' || key === 'done' || key === 'finished') return 'completed';
+  if (key === 'cancel' || key === 'canceled') return 'cancelled';
+  if (key === 'hold' || key === 'paused') return 'on_hold';
+  if (key === 'dream' || key === 'idea') return 'wishlist';
+  return 'active';
+}
+
+export function getTripStageMeta(stageKey) {
+  return TRIP_STAGE_META[normalizeTripStage(stageKey)] || TRIP_STAGE_META.active;
+}
+
+export function renderTripStageBadgeHtml(
+  stageKey,
+  { size = 'sm', showChevron = false, extraClass = '' } = {}
+) {
+  const meta = getTripStageMeta(stageKey);
+  const sizeCls = size === 'md' ? 'trip-stage-badge--md' : 'trip-stage-badge--sm';
+  const leadHtml = meta.useDot
+    ? `<span class="trip-stage-dot shrink-0"></span>`
+    : `<span class="trip-stage-icon">${meta.iconSvg}</span>`;
+  const chevHtml = showChevron
+    ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" class="w-2.5 h-2.5 opacity-80 ml-0.5 shrink-0"><polyline points="6 9 12 15 18 9"/></svg>`
+    : '';
+
+  return `<span class="trip-stage-badge ${sizeCls} ${meta.badgeClass} ${extraClass}">${leadHtml}<span>${esc(meta.label)}</span>${chevHtml}</span>`;
+}
+
+/**
+ * ============================================================================
  * UNIFIED SHARED CATEGORY SYSTEM (Day Schedule · Booki · Budget Estimator · Mapify)
  * ============================================================================
  */
@@ -619,7 +732,6 @@ export function inferIsoDateFromDay(day, fallbackYear = new Date().getFullYear()
 function backfillTripDayIsoDates(days, reservations = []) {
   if (!Array.isArray(days) || days.length === 0) return;
 
-  // Detect base year from any already-dated day or reservation, otherwise current year
   let baseYear = new Date().getFullYear();
   for (const d of days) {
     const direct = formatIsoDateParts(d?.isoDate);
@@ -950,6 +1062,7 @@ export function openConfirmDeleteModal({
 export function createInitialState() {
   const trip = {
     id: 'trip-thanksgiving-default',
+    stage: 'active',
     createdAt: Date.now(),
     customCategories: [],
     meta: {
@@ -1327,6 +1440,7 @@ export function createInitialState() {
 export function createNewDefaultTrip({
   title = 'My New Getaway',
   subtitle = 'A fresh travel itinerary ready for new destinations, stops, and memories.',
+  stage = 'planning',
   tripLength = '3 days / 2 nights',
   firstDeparture = 'Friday · 9:00 AM',
   hotelPlan = '2 nights',
@@ -1342,6 +1456,7 @@ export function createNewDefaultTrip({
 
   const trip = {
     id: uid('trip'),
+    stage: normalizeTripStage(stage),
     createdAt: Date.now(),
     customCategories: [],
     meta: {
@@ -1510,6 +1625,7 @@ export function normalizeTripObject(rawTrip, fallbackIdx = 0) {
     ...base,
     ...rawTrip,
     id: rawTrip?.id || uid('trip'),
+    stage: normalizeTripStage(rawTrip?.stage || base.stage || 'active'),
     createdAt: rawTrip?.createdAt || Date.now(),
     customCategories: Array.isArray(rawTrip?.customCategories) ? rawTrip.customCategories : [],
     meta: { ...base.meta, ...(rawTrip?.meta || {}) },
@@ -1644,6 +1760,7 @@ function isPristineDefaultPayload(payloadStr) {
     if (parsed.appLock?.enabled) return false;
     const t = parsed.trips[0];
     if (t?.id !== 'trip-thanksgiving-default') return false;
+    if (t?.stage && t.stage !== 'active') return false;
     if (t?.meta?.title !== 'Welcome to your Thanksgiving Getaway') return false;
     if ((t?.customCategories || []).length > 0) return false;
     if (String(t?.notes || '').trim() || String(t?.notesHtml || '').trim()) return false;
@@ -1780,6 +1897,7 @@ export function updateSyncStatus(text, tone = 'info') {
 export function serializeStateForCloud() {
   const cleanTrips = appStore.trips.map((trip) => ({
     id: trip.id,
+    stage: normalizeTripStage(trip.stage),
     createdAt: trip.createdAt || Date.now(),
     customCategories: Array.isArray(trip.customCategories) ? trip.customCategories : [],
     meta: trip.meta,
@@ -1798,7 +1916,7 @@ export function serializeStateForCloud() {
     notesHtml: typeof trip.notesHtml === 'string' ? trip.notesHtml : ''
   }));
   return JSON.stringify({
-    version: 8,
+    version: 9,
     activeTripId: appStore.activeTripId,
     appLock: plannerHooks.normalizeAppLock(appStore.appLock),
     trips: cleanTrips
@@ -2087,10 +2205,26 @@ export function updateClock() {
 }
 
 export function renderHero() {
+  const titleText = String(appStore.state.meta.title || '');
+  const subText = String(appStore.state.meta.subtitle || '');
+
   const titleEl = document.getElementById('heroTitle');
   const subEl = document.getElementById('heroSubtitle');
-  if (titleEl) titleEl.textContent = appStore.state.meta.title;
-  if (subEl) subEl.textContent = appStore.state.meta.subtitle;
+  if (titleEl && titleEl.dataset.tickerText !== titleText) {
+    titleEl.textContent = titleText;
+    titleEl.dataset.tickerDirty = '1';
+  }
+  if (subEl && subEl.dataset.tickerText !== subText) {
+    subEl.textContent = subText;
+    subEl.dataset.tickerDirty = '1';
+  }
+
+  const stageKey = normalizeTripStage(appStore.state.stage);
+  const stageBadgeWrap = document.getElementById('dashHeroStageBadge');
+  if (stageBadgeWrap && stageBadgeWrap.dataset.stage !== stageKey) {
+    stageBadgeWrap.dataset.stage = stageKey;
+    stageBadgeWrap.innerHTML = renderTripStageBadgeHtml(stageKey, { size: 'sm' });
+  }
 
   const countBadge = document.getElementById('tripsCountBadge');
   if (countBadge) countBadge.textContent = String(appStore.trips.length);

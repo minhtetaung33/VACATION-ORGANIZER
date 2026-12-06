@@ -1,5 +1,7 @@
 import {
   ICONS,
+  TRIP_STAGE_ORDER,
+  TRIP_STAGE_META,
   CUSTOM_CATEGORY_THEMES,
   CUSTOM_CATEGORY_ICON_OPTIONS,
   CUSTOM_CATEGORY_ANIM_OPTIONS,
@@ -11,6 +13,9 @@ import {
   resolveCategoryKey,
   getAllCategories,
   getCategoryMeta,
+  normalizeTripStage,
+  getTripStageMeta,
+  renderTripStageBadgeHtml,
   formatIsoDateParts,
   inferIsoDateFromDay,
   sortTripDaysByDate,
@@ -133,7 +138,7 @@ function suggestNextIsoDate(days = []) {
 }
 
 /**
- * Edit Current Trip Overview OR Create a Brand-New Trip (with Optional Day 1 Calendar Start Date)
+ * Edit Current Trip Overview OR Create a Brand-New Trip (with Animated Trip Stage Picker & Day 1 Start Date)
  */
 export function openHeroModal(mode = 'edit') {
   const isCreate = mode === 'create';
@@ -144,6 +149,7 @@ export function openHeroModal(mode = 'edit') {
     ? {
         title: `Trip ${appStore.trips.length + 1} · Weekend Getaway`,
         subtitle: 'A fresh travel itinerary ready for new destinations, stops, and memories.',
+        stage: 'planning',
         tripLength: '3 days / 2 nights',
         firstDeparture: 'Friday · 9:00 AM',
         hotelPlan: '2 nights',
@@ -155,12 +161,18 @@ export function openHeroModal(mode = 'edit') {
     : {
         title: state.meta.title,
         subtitle: state.meta.subtitle,
+        stage: normalizeTripStage(state.stage),
         tripLength: state.meta.tripLength,
         firstDeparture: state.meta.firstDeparture,
         hotelPlan: state.meta.hotelPlan,
         startDate: state.days[0]?.isoDate || '',
         startLocation: state.days[0]?.location || ''
       };
+
+  const stageOptionsHtml = TRIP_STAGE_ORDER.map((key) => {
+    const m = TRIP_STAGE_META[key];
+    return `<option value="${esc(key)}" class="bg-slate-900" ${defaults.stage === key ? 'selected' : ''}>${esc(m.label)} — ${esc(m.desc)}</option>`;
+  }).join('');
 
   let heroLocationPicker = null;
   let isSavingHero = false;
@@ -191,6 +203,16 @@ export function openHeroModal(mode = 'edit') {
             <label class="block text-xs font-semibold text-white/60 mb-1">Subtitle / Description</label>
             <textarea id="hSub" rows="2" placeholder="Describe the highlights of your trip..." class="${inp}">${esc(defaults.subtitle)}</textarea>
           </div>
+
+          <!-- Animated Trip Stage Selector -->
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <label for="hStage" class="block text-xs font-semibold text-white/60">Trip Stage</label>
+              <span id="hStagePreview">${renderTripStageBadgeHtml(defaults.stage, { size: 'sm' })}</span>
+            </div>
+            <select id="hStage" class="${inp}">${stageOptionsHtml}</select>
+          </div>
+
           ${isCreate ? `
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div class="sm:col-span-2 space-y-1.5">
@@ -236,6 +258,7 @@ export function openHeroModal(mode = 'edit') {
           const title = document.getElementById('hTitle').value.trim();
           if (!title) return showToast('Please enter a trip title', 'error');
           const subtitle = document.getElementById('hSub').value.trim();
+          const stage = normalizeTripStage(document.getElementById('hStage')?.value || defaults.stage);
           const tripLength = document.getElementById('hLen').value.trim() || defaults.tripLength;
           const firstDeparture = document.getElementById('hDep').value.trim() || defaults.firstDeparture;
           const hotelPlan = document.getElementById('hHotel').value.trim() || defaults.hotelPlan;
@@ -257,6 +280,7 @@ export function openHeroModal(mode = 'edit') {
             const newTrip = createNewDefaultTrip({
               title,
               subtitle,
+              stage,
               tripLength,
               firstDeparture,
               hotelPlan,
@@ -272,6 +296,7 @@ export function openHeroModal(mode = 'edit') {
           } else {
             appStore.state.meta.title = title;
             appStore.state.meta.subtitle = subtitle;
+            appStore.state.stage = stage;
             appStore.state.meta.tripLength = tripLength;
             appStore.state.meta.firstDeparture = firstDeparture;
             appStore.state.meta.hotelPlan = hotelPlan;
@@ -284,6 +309,14 @@ export function openHeroModal(mode = 'edit') {
         }
       }
     ]
+  });
+
+  const stageSel = document.getElementById('hStage');
+  const stagePreview = document.getElementById('hStagePreview');
+  stageSel?.addEventListener('change', () => {
+    if (stagePreview) {
+      stagePreview.innerHTML = renderTripStageBadgeHtml(stageSel.value, { size: 'sm' });
+    }
   });
 
   if (isCreate) {
@@ -309,36 +342,84 @@ export function openHeroModal(mode = 'edit') {
 
 /**
  * Previous & Saved Trips Switcher Modal
+ * - Animated 8-Stage Dropdown right next to each Trip Title (Active, Planning, Upcoming, Booked, On Hold, Completed, Cancelled, Wishlist)
  * - Always allows browsing & switching Trip Dashboards even while locked
- * - Gates + New Trip and Delete Trip behind the optional PIN / Password
+ * - Gates Stage changes, + New Trip, and Delete Trip behind the optional PIN / Password
  */
 export function openTripsModal() {
   const locked = isAppCurrentlyLocked();
 
   const tripCardsHtml = appStore.trips.map((trip, idx) => {
-    const isActive = trip.id === appStore.activeTripId;
+    const isCurrent = trip.id === appStore.activeTripId;
+    const stageKey = normalizeTripStage(trip.stage);
     const stats = getBudgetAnalytics(trip);
     const estFmt = formatMoney(stats.estTotalHome, stats.homeCur, { compact: true });
     const finFmt = formatMoney(stats.finTotalHome, stats.homeCur, { compact: true });
     const hasAnyFinal = stats.itemsWithFinalCount > 0;
     const dayCount = trip.days?.length || 0;
     const firstLoc = trip.days?.[0]?.location || 'Custom Trip';
+    const isCancelled = stageKey === 'cancelled';
+
+    const menuOptionsHtml = TRIP_STAGE_ORDER.map((optKey) => {
+      const meta = TRIP_STAGE_META[optKey];
+      const selected = optKey === stageKey;
+      return `
+        <button
+          type="button"
+          data-stage-pick-trip="${esc(trip.id)}"
+          data-stage-pick-val="${esc(optKey)}"
+          class="trip-stage-option ${selected ? 'is-selected' : ''}"
+        >
+          <span class="flex items-center gap-2 min-w-0">
+            ${renderTripStageBadgeHtml(optKey, { size: 'sm' })}
+          </span>
+          <span class="text-[10px] text-white/55 truncate ml-1">${selected ? '✓' : esc(meta.desc.split(' ')[0])}</span>
+        </button>
+      `;
+    }).join('');
 
     return `
       <div
         data-trip-select="${esc(trip.id)}"
         class="group relative rounded-2xl border p-4 transition-all duration-200 cursor-pointer animate-fadeUp ${
-          isActive
+          isCurrent
             ? 'bg-gradient-to-r from-orange-500/15 to-sky-500/15 border-sky-400/50 shadow-lg shadow-sky-500/10'
             : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/12 hover:border-white/25'
-        }"
+        } ${isCancelled ? 'opacity-80' : ''}"
         style="animation-delay: ${idx * 45}ms;"
       >
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0 flex-1 space-y-1">
             <div class="flex flex-wrap items-center gap-2">
-              <h4 class="text-sm sm:text-base font-semibold text-white truncate">${esc(trip.meta?.title || 'Untitled Trip')}</h4>
-              ${isActive ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 border border-emerald-400/40 text-emerald-300">Active</span>` : ''}
+              <h4 class="text-sm sm:text-base font-semibold text-white truncate max-w-full ${isCancelled ? 'line-through text-white/65' : ''}">${esc(trip.meta?.title || 'Untitled Trip')}</h4>
+
+              <!-- Interactive Animated Trip Stage Dropdown -->
+              <div class="trip-stage-dropdown" data-stage-dropdown="${esc(trip.id)}">
+                <button
+                  type="button"
+                  data-stage-trigger="${esc(trip.id)}"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  title="${locked ? 'Unlock NestVaca to change trip stage' : 'Change trip stage'}"
+                  class="inline-flex items-center focus:outline-none"
+                >
+                  ${renderTripStageBadgeHtml(stageKey, {
+                    size: 'sm',
+                    showChevron: true,
+                    extraClass: 'trip-stage-trigger'
+                  })}
+                </button>
+                <div
+                  data-stage-menu="${esc(trip.id)}"
+                  role="listbox"
+                  class="trip-stage-menu hidden space-y-0.5 animate-slideDown"
+                >
+                  <div class="px-2 py-1 text-[9px] font-bold uppercase tracking-widest text-white/45">Select Trip Stage</div>
+                  ${menuOptionsHtml}
+                </div>
+              </div>
+
+              ${isCurrent ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-white/12 border border-white/20 text-sky-200">Viewing</span>` : ''}
             </div>
             <p class="text-xs text-white/60 line-clamp-1">${esc(trip.meta?.subtitle || '')}</p>
             <div class="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-white/75">
@@ -351,7 +432,7 @@ export function openTripsModal() {
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">
-            ${!isActive ? `<span class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-white/10 group-hover:bg-sky-500/30 text-white transition-colors">Open</span>` : ''}
+            ${!isCurrent ? `<span class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-white/10 group-hover:bg-sky-500/30 text-white transition-colors">Open</span>` : ''}
             ${appStore.trips.length > 1 && !locked ? `
               <button type="button" data-trip-delete="${esc(trip.id)}" title="Delete Trip" class="p-1.5 rounded-xl text-white/45 hover:text-rose-300 hover:bg-rose-500/20 transition-all opacity-100 sm:opacity-0 sm:group-hover:opacity-100 cursor-pointer">
                 ${ICONS.trash}
@@ -366,13 +447,13 @@ export function openTripsModal() {
   openModal({
     title: `My Trips (${appStore.trips.length})`,
     bodyHtml: `
-      <div class="space-y-3">
+      <div id="myTripsModalRoot" class="space-y-3">
         <p class="text-xs text-white/60">
           ${locked
-            ? 'Select any trip below to view its Dashboard. Unlock Nestify with your PIN or Password to create, edit, or delete trips.'
-            : 'Select any previous or active trip to open its Dashboard, schedule, Booki reservations, checklist, budget, and backdrop.'}
+            ? 'Select any trip below to view its Dashboard. Unlock NestVaca with your PIN or Password to change stages or create, edit, and delete trips.'
+            : 'Click any trip to open it, or click the animated stage badge next to a trip title to update its stage.'}
         </p>
-        <div class="space-y-2.5">${tripCardsHtml}</div>
+        <div id="myTripsCardsList" class="space-y-2.5 transition-all">${tripCardsHtml}</div>
       </div>
     `,
     footerButtons: [
@@ -394,9 +475,81 @@ export function openTripsModal() {
     ]
   });
 
+  const modalRoot = document.getElementById('myTripsModalRoot');
+  const cardsList = document.getElementById('myTripsCardsList');
+
+  const closeAllStageMenus = () => {
+    document.querySelectorAll('[data-stage-menu]').forEach((m) => m.classList.add('hidden'));
+    document.querySelectorAll('[data-stage-trigger]').forEach((t) => t.setAttribute('aria-expanded', 'false'));
+    document.querySelectorAll('[data-trip-select]').forEach((c) => c.classList.remove('z-30'));
+    cardsList?.classList.remove('pb-48');
+  };
+
+  // Interactive Stage Dropdown Trigger
+  document.querySelectorAll('[data-stage-trigger]').forEach((trigger) => {
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const tripId = trigger.dataset.stageTrigger;
+
+      if (isAppCurrentlyLocked()) {
+        plannerHooks.requireUnlock(() => openTripsModal(), {
+          title: 'Unlock to Change Stage',
+          reason: 'Enter your PIN or Password to change trip stages.'
+        });
+        return;
+      }
+
+      const menu = document.querySelector(`[data-stage-menu="${tripId}"]`);
+      const card = trigger.closest('[data-trip-select]');
+      if (!menu) return;
+
+      const wasOpen = !menu.classList.contains('hidden');
+      closeAllStageMenus();
+
+      if (!wasOpen) {
+        menu.classList.remove('hidden');
+        trigger.setAttribute('aria-expanded', 'true');
+        card?.classList.add('z-30');
+        cardsList?.classList.add('pb-48');
+        requestAnimationFrame(() => {
+          menu.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        });
+      }
+    });
+  });
+
+  // Select a New Trip Stage from Dropdown
+  document.querySelectorAll('[data-stage-pick-val]').forEach((optBtn) => {
+    optBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const tripId = optBtn.dataset.stagePickTrip;
+      const nextStage = normalizeTripStage(optBtn.dataset.stagePickVal);
+      const targetTrip = appStore.trips.find((t) => t.id === tripId);
+      if (!targetTrip) return;
+
+      targetTrip.stage = nextStage;
+      const stageMeta = getTripStageMeta(nextStage);
+
+      if (targetTrip.id === appStore.activeTripId) {
+        renderHero();
+      }
+      scheduleCloudSave();
+      showToast(`"${targetTrip.meta?.title || 'Trip'}" set to ${stageMeta.label}`);
+      openTripsModal();
+    });
+  });
+
+  // Clicking Anywhere Else Inside Modal Closes Any Open Stage Dropdown
+  modalRoot?.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-stage-dropdown]')) {
+      closeAllStageMenus();
+    }
+  });
+
+  // Trip Card Selection (Ignores Stage Dropdown & Delete Button Clicks)
   document.querySelectorAll('[data-trip-select]').forEach((card) => {
     card.addEventListener('click', (e) => {
-      if (e.target.closest('[data-trip-delete]')) return;
+      if (e.target.closest('[data-trip-delete]') || e.target.closest('[data-stage-dropdown]')) return;
       const id = card.dataset.tripSelect;
       closeModal();
       if (id !== appStore.activeTripId) {
@@ -2016,6 +2169,7 @@ export function confirmResetPlanner() {
         ? createInitialState()
         : createNewDefaultTrip({
             title: state.meta.title,
+            stage: normalizeTripStage(state.stage),
             startLocation: firstDay?.location || 'San Diego, CA',
             startLocationFullName: firstDay?.locationFullName || firstDay?.location || 'San Diego, California, United States',
             startLocationCoords: firstDay?.locationCoords || { lat: 32.7157, lng: -117.1611 }

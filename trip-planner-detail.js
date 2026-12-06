@@ -713,9 +713,196 @@ export function renderAll() {
 
 /**
  * ============================================================================
- * GLASSMORPHISM SPATIAL PDF ENGINE (Multi-Country FX, All Travelers & Readiness Hub)
+ * GLASSMORPHISM NESTVACA PDF ENGINE (Logo Branding, Multi-FX & Auto-Fit KPIs)
  * ============================================================================
  */
+let cachedNestVacaLogoDataUrl = null;
+
+function createFallbackNestVacaLogoCanvas(size = 128) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const r = size * 0.28;
+
+  const drawRoundedRect = (x, y, w, h, rad) => {
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  };
+
+  // Gradient outer ring
+  const ringGrad = ctx.createLinearGradient(0, 0, size, size);
+  ringGrad.addColorStop(0, '#fb923c');
+  ringGrad.addColorStop(0.5, '#fb7185');
+  ringGrad.addColorStop(1, '#38bdf8');
+  drawRoundedRect(0, 0, size, size, r);
+  ctx.fillStyle = ringGrad;
+  ctx.fill();
+
+  // Inner dark badge
+  const pad = size * 0.06;
+  drawRoundedRect(pad, pad, size - pad * 2, size - pad * 2, r * 0.82);
+  ctx.fillStyle = '#101522';
+  ctx.fill();
+
+  // Cute bird body
+  const birdGrad = ctx.createLinearGradient(size * 0.3, size * 0.22, size * 0.72, size * 0.68);
+  birdGrad.addColorStop(0, '#7dd3fc');
+  birdGrad.addColorStop(0.55, '#38bdf8');
+  birdGrad.addColorStop(1, '#818cf8');
+  ctx.beginPath();
+  ctx.arc(size * 0.5, size * 0.47, size * 0.21, 0, Math.PI * 2);
+  ctx.fillStyle = birdGrad;
+  ctx.fill();
+
+  // Eyes & beak
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(size * 0.43, size * 0.44, size * 0.032, 0, Math.PI * 2);
+  ctx.arc(size * 0.57, size * 0.44, size * 0.032, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.moveTo(size * 0.46, size * 0.49);
+  ctx.lineTo(size * 0.54, size * 0.49);
+  ctx.lineTo(size * 0.5, size * 0.55);
+  ctx.closePath();
+  ctx.fill();
+
+  // Cozy orange nest
+  const nestGrad = ctx.createLinearGradient(size * 0.18, size * 0.6, size * 0.82, size * 0.84);
+  nestGrad.addColorStop(0, '#fdba74');
+  nestGrad.addColorStop(0.55, '#fb923c');
+  nestGrad.addColorStop(1, '#ea580c');
+  ctx.beginPath();
+  ctx.moveTo(size * 0.2, size * 0.62);
+  ctx.quadraticCurveTo(size * 0.5, size * 0.72, size * 0.8, size * 0.62);
+  ctx.quadraticCurveTo(size * 0.72, size * 0.83, size * 0.5, size * 0.83);
+  ctx.quadraticCurveTo(size * 0.28, size * 0.83, size * 0.2, size * 0.62);
+  ctx.closePath();
+  ctx.fillStyle = nestGrad;
+  ctx.fill();
+
+  return canvas.toDataURL('image/png');
+}
+
+function createNestVacaLogoDataUrl() {
+  if (cachedNestVacaLogoDataUrl) return Promise.resolve(cachedNestVacaLogoDataUrl);
+
+  const svgMarkup = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 40 40" fill="none">
+      <defs>
+        <linearGradient id="pdfOuterGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#fb923c" />
+          <stop offset="50%" stop-color="#fb7185" />
+          <stop offset="100%" stop-color="#38bdf8" />
+        </linearGradient>
+        <linearGradient id="pdfBirdGrad" x1="12" y1="10" x2="28" y2="26" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#7dd3fc" />
+          <stop offset="55%" stop-color="#38bdf8" />
+          <stop offset="100%" stop-color="#818cf8" />
+        </linearGradient>
+        <linearGradient id="pdfNestGrad" x1="8" y1="23" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#fdba74" />
+          <stop offset="55%" stop-color="#fb923c" />
+          <stop offset="100%" stop-color="#ea580c" />
+        </linearGradient>
+      </defs>
+      <rect x="0.5" y="0.5" width="39" height="39" rx="11.5" fill="url(#pdfOuterGrad)" />
+      <rect x="2.2" y="2.2" width="35.6" height="35.6" rx="9.8" fill="#101522" />
+      <g transform="translate(2, 2)">
+        <path d="M28.5 5.2l.75 1.85 1.85.75-1.85.75-.75 1.85-.75-1.85-1.85-.75 1.85-.75.75-1.85Z" fill="#fde047" />
+        <circle cx="8.2" cy="8.5" r="1.05" fill="#bae6fd" />
+        <path d="M17.2 8.2c.6-2 2.4-2.6 3.2-1.4-.6.6-.7 1.3-.3 1.9" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="18" cy="16.5" r="7.4" fill="url(#pdfBirdGrad)" stroke="rgba(255,255,255,0.45)" stroke-width="0.9" />
+        <ellipse cx="18" cy="19.8" rx="4.6" ry="3.2" fill="rgba(240,249,255,0.42)" />
+        <path d="M11.6 16.5c-2.5.4-3.6 2.5-2.1 4.1 1.1 1.1 2.9.6 3.5-.7" fill="#38bdf8" stroke="#bae6fd" stroke-width="0.9" stroke-linecap="round" />
+        <circle cx="15.3" cy="15.2" r="1.25" fill="#0f172a" />
+        <circle cx="20.7" cy="15.2" r="1.25" fill="#0f172a" />
+        <circle cx="15.75" cy="14.75" r="0.42" fill="#ffffff" />
+        <circle cx="21.15" cy="14.75" r="0.42" fill="#ffffff" />
+        <ellipse cx="13.2" cy="17.2" rx="1.25" ry="0.72" fill="#fda4af" opacity="0.82" />
+        <ellipse cx="22.8" cy="17.2" rx="1.25" ry="0.72" fill="#fda4af" opacity="0.82" />
+        <path d="M16.7 16.9l1.3 2 1.3-2a1.7 1.7 0 0 0-2.6 0Z" fill="#fde047" stroke="#f59e0b" stroke-width="0.55" stroke-linejoin="round" />
+        <path d="M6.4 22.2c2.1 5.1 6.3 7.4 11.6 7.4s9.5-2.3 11.6-7.4c-3.2 1.7-7.2 2.4-11.6 2.4s-8.4-.7-11.6-2.4Z" fill="url(#pdfNestGrad)" stroke="rgba(255,247,237,0.55)" stroke-width="0.9" stroke-linejoin="round" />
+        <path d="M9.8 25.1c3.1 1.2 6.8 1.6 10.6 1.1" stroke="#fef3c7" stroke-width="1" stroke-linecap="round" opacity="0.65" />
+        <path d="M13.5 27.6c3.2.5 6.8.1 10.1-1.3" stroke="#7c2d12" stroke-width="0.95" stroke-linecap="round" opacity="0.55" />
+        <path d="M27.8 23.2c1.8-1.2 3.3-.6 3.4 1-1.4.8-2.8.4-3.4-1Z" fill="#34d399" stroke="#a7f3d0" stroke-width="0.5" />
+      </g>
+    </svg>
+  `.trim();
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    let settled = false;
+    const finish = (dataUrl) => {
+      if (settled) return;
+      settled = true;
+      cachedNestVacaLogoDataUrl = dataUrl;
+      resolve(dataUrl);
+    };
+
+    const timer = setTimeout(() => {
+      finish(createFallbackNestVacaLogoCanvas(128));
+    }, 1200);
+
+    img.onload = () => {
+      clearTimeout(timer);
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, 128, 128);
+        finish(canvas.toDataURL('image/png'));
+      } catch (err) {
+        finish(createFallbackNestVacaLogoCanvas(128));
+      }
+    };
+
+    img.onerror = () => {
+      clearTimeout(timer);
+      finish(createFallbackNestVacaLogoCanvas(128));
+    };
+
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`;
+  });
+}
+
+function drawNestVacaBrand(doc, x, y, logoDataUrl, { logoSize = 18, fontSize = 11.5, gap = 6 } = {}) {
+  if (logoDataUrl) {
+    try {
+      doc.addImage(logoDataUrl, 'PNG', x, y, logoSize, logoSize, 'nestvaca-logo', 'FAST');
+    } catch (e) {
+      // Fallback if PNG draw fails
+    }
+  }
+  const textX = x + logoSize + gap;
+  const baselineY = y + logoSize / 2 + fontSize * 0.34;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(fontSize);
+
+  doc.setTextColor(253, 186, 116);
+  doc.text('Nest', textX, baselineY);
+  const nestW = doc.getTextWidth('Nest');
+
+  doc.setTextColor(255, 255, 255);
+  doc.text('Vaca', textX + nestW, baselineY);
+  const vacaW = doc.getTextWidth('Vaca');
+
+  return logoSize + gap + nestW + vacaW;
+}
+
 function loadImageForCanvas(url, timeoutMs = 4500) {
   return new Promise((resolve) => {
     if (!url) return resolve(null);
@@ -978,6 +1165,11 @@ function getPdfReadinessMilestone(percent, total) {
   return 'JUST GETTING STARTED';
 }
 
+function getActiveTripNumber() {
+  const idx = (appStore.trips || []).findIndex((t) => t.id === appStore.activeTripId);
+  return idx >= 0 ? idx + 1 : 1;
+}
+
 export async function buildTripPdfDocument(onProgress = () => {}) {
   if (!window.jspdf || !window.jspdf.jsPDF) {
     throw new Error('PDF library not loaded');
@@ -1001,7 +1193,10 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
   const fallbackBgUrl = REAL_THEME_BACKDROPS[themeKey] || REAL_THEME_BACKDROPS.lights;
 
   onProgress(18, 'Capturing your live landscape backdrop...', 1);
-  const backdropDataUrl = await createSpatialBackdropDataUrl(activeBgUrl, fallbackBgUrl);
+  const [backdropDataUrl, nestVacaLogoDataUrl] = await Promise.all([
+    createSpatialBackdropDataUrl(activeBgUrl, fallbackBgUrl),
+    createNestVacaLogoDataUrl()
+  ]);
 
   onProgress(38, 'Styling destination spotlight glass cards...', 2);
   const dayThumbs = await Promise.all(
@@ -1023,19 +1218,17 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
     doc.addImage(backdropDataUrl, 'JPEG', 0, 0, pageW, pageH, 'spatial-backdrop', 'FAST');
 
     if (!isFirstPage) {
-      drawGlassCard(doc, margin, 22, contentW, 24, 12, {
+      drawGlassCard(doc, margin, 20, contentW, 26, 13, {
         fillRgb: [12, 16, 24],
-        fillAlpha: 0.62,
-        borderAlpha: 0.16,
+        fillAlpha: 0.66,
+        borderAlpha: 0.18,
         topSheen: false
       });
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
-      doc.setTextColor(125, 211, 252);
-      doc.text('SPATIAL TRIPOS', margin + 12, 36.5);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(226, 232, 240);
-      doc.text(pdfSafeText(state.meta.title || 'Trip Itinerary'), margin + 88, 36.5, { maxWidth: contentW - 140 });
+      drawNestVacaBrand(doc, margin + 10, 25, nestVacaLogoDataUrl, {
+        logoSize: 16,
+        fontSize: 9.8,
+        gap: 5.5
+      });
     }
   };
 
@@ -1049,7 +1242,7 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
     return false;
   };
 
-  // ==================== PAGE 1: SPATIAL GLASS HERO ====================
+  // ==================== PAGE 1: NESTVACA GLASS HERO ====================
   paintPageBackdrop(true);
   onProgress(60, 'Rendering frosted glass itinerary & timeline...', 2);
 
@@ -1057,11 +1250,61 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
   const finTotalFmt = pdfSafeMoney(budgetAnalytics.finTotalHome, homeCur, budget);
   const readiness = getReadinessStats();
 
+  // Measure title & subtitle lines
+  const heroTitleText = pdfSafeText(state.meta.title || 'Trip Itinerary');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(20);
+  const titleLines = doc.splitTextToSize(heroTitleText, contentW - 40).slice(0, 2);
+
   const subText = pdfSafeText(state.meta.subtitle || '');
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
-  const subLines = doc.splitTextToSize(subText, contentW - 44).slice(0, 3);
-  const heroH = 128 + subLines.length * 12;
+  const subLines = subText ? doc.splitTextToSize(subText, contentW - 44).slice(0, 3) : [];
+
+  // Measure KPI boxes dynamically so multi-line values (e.g. long Trip Length) never overflow
+  const kpiGap = 8;
+  const kpiW = (contentW - 40 - kpiGap * 3) / 4;
+  const kpiInnerW = kpiW - 18;
+  const kpis = [
+    { label: 'TRIP LENGTH', val: state.meta.tripLength || '-', accent: [251, 146, 60] },
+    { label: 'TOTAL TRAVEL', val: `${formatDistance(tripStats.totalDistanceMiles)} • ${formatDuration(tripStats.totalTravelMinutes)}`, accent: [56, 189, 248] },
+    { label: `ESTIMATED (${homeCur})`, val: estTotalFmt, accent: [251, 191, 36] },
+    { label: `READY • ${readiness.percent}%`, val: `${finTotalFmt} final`, accent: [52, 211, 153] }
+  ];
+
+  const kpiLayouts = kpis.map((k) => {
+    const safeVal = pdfSafeText(k.val);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.0);
+    let fontSize = 9.0;
+    let lines = doc.splitTextToSize(safeVal, kpiInnerW);
+
+    if (lines.length > 1) {
+      fontSize = 8.0;
+      doc.setFontSize(fontSize);
+      lines = doc.splitTextToSize(safeVal, kpiInnerW);
+    }
+    if (lines.length > 2) {
+      fontSize = 7.4;
+      doc.setFontSize(fontSize);
+      lines = doc.splitTextToSize(safeVal, kpiInnerW).slice(0, 3);
+    }
+
+    return { ...k, fontSize, lines, lineHeight: fontSize + 2.2 };
+  });
+
+  const maxKpiTextBlockH = Math.max(
+    11,
+    ...kpiLayouts.map((l) => l.lines.length * l.lineHeight)
+  );
+  const kpiH = Math.max(40, Math.ceil(24 + maxKpiTextBlockH + 8));
+
+  const titleStartY = y + 58;
+  const titleBlockH = titleLines.length * 22;
+  const subStartY = titleStartY + (titleLines.length - 1) * 22 + 17;
+  const subBlockH = subLines.length * 12;
+  const kpiY = subLines.length > 0 ? subStartY + subBlockH + 6 : titleStartY + titleBlockH - 4;
+  const heroH = (kpiY - y) + kpiH + 16;
 
   drawGlassCard(doc, margin, y, contentW, heroH, 18, {
     fillRgb: [16, 19, 28],
@@ -1072,58 +1315,67 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
 
   drawGradientBar(doc, margin + 20, y + 1, contentW - 40, 2.5);
 
-  const livePillW = drawGlassPill(doc, margin + 20, y + 16, 'SPATIAL TRIPOS • TRAVEL PLAN', {
-    bgRgb: [56, 189, 248],
-    bgAlpha: 0.18,
-    borderRgb: [125, 211, 252],
-    borderAlpha: 0.42,
-    textRgb: [186, 230, 253],
-    fontSize: 7.2
+  // Top Row: NestVaca Brand Logo & Name + Destination & Travel Telemetry Pills
+  const brandW = drawNestVacaBrand(doc, margin + 20, y + 14, nestVacaLogoDataUrl, {
+    logoSize: 19,
+    fontSize: 12,
+    gap: 6.5
   });
-  let topPillX = margin + 28 + livePillW;
+
+  let topPillX = margin + 20 + brandW + 12;
+  const maxPillRight = margin + contentW - 20;
+
   if (activeDay?.location) {
-    topPillX += drawGlassPill(doc, topPillX, y + 16, pdfSafeText(`${activeDay.location} • ${activeDay.temp || '72°F'}`), {
-      bgRgb: [251, 146, 60],
-      bgAlpha: 0.18,
-      borderRgb: [253, 186, 116],
-      borderAlpha: 0.42,
-      textRgb: [254, 215, 170],
-      fontSize: 7.2
-    }) + 8;
+    const locPillText = pdfSafeText(`${activeDay.location} • ${activeDay.temp || '72°F'}`);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.2);
+    const estW = doc.getTextWidth(locPillText) + 16;
+    if (topPillX + estW <= maxPillRight) {
+      topPillX += drawGlassPill(doc, topPillX, y + 15.5, locPillText, {
+        bgRgb: [251, 146, 60],
+        bgAlpha: 0.18,
+        borderRgb: [253, 186, 116],
+        borderAlpha: 0.42,
+        textRgb: [254, 215, 170],
+        fontSize: 7.2
+      }) + 8;
+    }
   }
+
   if (tripStats.totalDistanceMiles > 0 || tripStats.totalTravelMinutes > 0) {
-    drawGlassPill(doc, topPillX, y + 16, pdfSafeText(`TRAVEL: ${formatDistance(tripStats.totalDistanceMiles)} • ${formatDuration(tripStats.totalTravelMinutes)}`), {
-      bgRgb: [52, 211, 153],
-      bgAlpha: 0.18,
-      borderRgb: [110, 231, 183],
-      borderAlpha: 0.40,
-      textRgb: [167, 243, 208],
-      fontSize: 7.0
-    });
+    const travelPillText = pdfSafeText(`TRAVEL: ${formatDistance(tripStats.totalDistanceMiles)} • ${formatDuration(tripStats.totalTravelMinutes)}`);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.0);
+    const estW = doc.getTextWidth(travelPillText) + 16;
+    if (topPillX + estW <= maxPillRight) {
+      drawGlassPill(doc, topPillX, y + 15.5, travelPillText, {
+        bgRgb: [52, 211, 153],
+        bgAlpha: 0.18,
+        borderRgb: [110, 231, 183],
+        borderAlpha: 0.40,
+        textRgb: [167, 243, 208],
+        fontSize: 7.0
+      });
+    }
   }
 
+  // Hero Title & Subtitle
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(21);
+  doc.setFontSize(20);
   doc.setTextColor(255, 255, 255);
-  doc.text(pdfSafeText(state.meta.title || 'Trip Itinerary'), margin + 20, y + 58, { maxWidth: contentW - 40 });
+  titleLines.forEach((line, idx) => {
+    doc.text(line, margin + 20, titleStartY + idx * 22);
+  });
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  doc.setTextColor(215, 224, 238);
-  doc.text(subLines, margin + 20, y + 76);
+  if (subLines.length > 0) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    doc.setTextColor(215, 224, 238);
+    doc.text(subLines, margin + 20, subStartY);
+  }
 
-  const kpiY = y + 84 + subLines.length * 12;
-  const kpiGap = 8;
-  const kpiW = (contentW - 40 - kpiGap * 3) / 4;
-  const kpiH = 38;
-  const kpis = [
-    { label: 'TRIP LENGTH', val: state.meta.tripLength || '-', accent: [251, 146, 60] },
-    { label: 'TOTAL TRAVEL', val: `${formatDistance(tripStats.totalDistanceMiles)} • ${formatDuration(tripStats.totalTravelMinutes)}`, accent: [56, 189, 248] },
-    { label: `ESTIMATED (${homeCur})`, val: estTotalFmt, accent: [251, 191, 36] },
-    { label: `READY • ${readiness.percent}%`, val: `${finTotalFmt} final`, accent: [52, 211, 153] }
-  ];
-
-  kpis.forEach((k, idx) => {
+  // Hero 4-Card KPI Row (All 4 Cards Share Dynamic Height & Vertically Balanced Values)
+  kpiLayouts.forEach((k, idx) => {
     const kx = margin + 20 + idx * (kpiW + kpiGap);
     drawGlassCard(doc, kx, kpiY, kpiW, kpiH, 9, {
       fillRgb: [8, 11, 18],
@@ -1132,16 +1384,27 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
       borderAlpha: 0.16,
       topSheen: false
     });
+
     doc.setFillColor(k.accent[0], k.accent[1], k.accent[2]);
     doc.circle(kx + 10, kpiY + 11.5, 2.2, 'F');
+
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(6.8);
     doc.setTextColor(148, 163, 184);
-    doc.text(pdfSafeText(k.label), kx + 16, kpiY + 13.5);
+    doc.text(pdfSafeText(k.label), kx + 16, kpiY + 13.5, { maxWidth: kpiW - 22 });
+
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.2);
+    doc.setFontSize(k.fontSize);
     doc.setTextColor(255, 255, 255);
-    doc.text(pdfSafeText(k.val), kx + 9, kpiY + 29, { maxWidth: kpiW - 16 });
+
+    const valAreaTop = kpiY + 20;
+    const valAreaH = kpiH - 25;
+    const blockH = k.lines.length * k.lineHeight;
+    const firstLineY = valAreaTop + Math.max(0, (valAreaH - blockH) / 2) + k.fontSize * 0.78;
+
+    k.lines.forEach((line, lineIdx) => {
+      doc.text(line, kx + 9, firstLineY + lineIdx * k.lineHeight);
+    });
   });
 
   y += heroH + 14;
@@ -1982,7 +2245,7 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
     y += noteCardH + 14;
   }
 
-  // ==================== PAGE NUMBERS & SPATIAL FOOTER ====================
+  // ==================== PAGE NUMBERS & NESTVACA FOOTER ====================
   const totalPages = doc.internal.getNumberOfPages();
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p);
@@ -1990,7 +2253,7 @@ export async function buildTripPdfDocument(onProgress = () => {}) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(203, 213, 225);
-    doc.text('Plan With Joy • Travel With Ease • Spatial TripOS', margin, pageH - 20);
+    doc.text('NestVaca • Plan With Joy • Travel With Ease', margin, pageH - 20);
     doc.text(`Page ${p} of ${totalPages}`, pageW - margin, pageH - 20, { align: 'right' });
     setPdfAlpha(doc, 1);
   }
@@ -2007,8 +2270,9 @@ export async function openSavePdfFlow() {
   const activeDay = state.days[appStore.activeCarouselIndex] || state.days[0];
   const themeKey = resolveSceneForDay(activeDay);
   const previewBgUrl = appStore.currentBackdropUrl || activeDay?.resolvedBgPhoto || REAL_THEME_BACKDROPS[themeKey] || REAL_THEME_BACKDROPS.lights;
+  const tripNumber = getActiveTripNumber();
   let generatedDoc = null;
-  let generatedFileName = 'Trip_Plan.pdf';
+  let generatedFileName = `TRIP - ${tripNumber}.pdf`;
 
   openModal({
     title: 'Save Trip · Glassmorphism PDF',
@@ -2083,8 +2347,7 @@ export async function openSavePdfFlow() {
   try {
     await new Promise((r) => setTimeout(r, 260));
     generatedDoc = await buildTripPdfDocument(updateProgress);
-    const safeName = (state.meta.title || 'Trip_Plan').replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '');
-    generatedFileName = `${safeName || 'Trip_Plan'}_Glass.pdf`;
+    generatedFileName = `TRIP - ${getActiveTripNumber()}.pdf`;
     generatedDoc.save(generatedFileName);
 
     const spinner = document.getElementById('pdfSpinner');
@@ -2094,7 +2357,7 @@ export async function openSavePdfFlow() {
     if (doneIcon) doneIcon.classList.remove('hidden');
     if (statusSub) statusSub.textContent = `Downloaded as ${generatedFileName}`;
     if (redownloadBtn) redownloadBtn.classList.remove('hidden');
-    showToast('Glassmorphism Trip PDF saved!');
+    showToast(`Saved ${generatedFileName}!`);
   } catch (err) {
     updateProgress(100, 'Ready to Print / Save PDF', 3);
     const statusSub = document.getElementById('pdfStatusSub');
